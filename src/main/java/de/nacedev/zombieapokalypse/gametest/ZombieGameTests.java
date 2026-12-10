@@ -76,7 +76,8 @@ public final class ZombieGameTests {
     private static void reachVillager(GameTestHelper helper, Zombie z, ZombieBrain b, Villager v, String how, BooleanSupplier usedTechnique) {
         helper.succeedWhen(() -> {
             helper.assertTrue(ZombieBrain.ERRORS == 0, "KI-Fehler aufgetreten" + info(z, b));
-            boolean near = z.isAlive() && v.isAlive() && z.distanceTo(v) < 2.7;
+            // "Nah" zaehlt nur ohne Wand dazwischen
+            boolean near = z.isAlive() && v.isAlive() && z.distanceTo(v) < 2.7 && z.hasLineOfSight(v);
             boolean hurt = !v.isAlive() || v.getHealth() < v.getMaxHealth();
             helper.assertTrue(near || hurt, "Zombie ist noch nicht beim Dorfbewohner" + info(z, b));
             helper.assertTrue(usedTechnique.getAsBoolean(), "Ziel erreicht, aber nicht durch " + how + info(z, b) + victim(v));

@@ -11,7 +11,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.pathfinder.Node;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 
@@ -199,7 +201,7 @@ public final class Navigator {
             double dist = Math.sqrt(mob.distanceToSqr(Vec3.atCenterOf(target)));
             repathTimer = 8 + (int) Math.min(20, dist / 3) + mob.getRandom().nextInt(5);
             Path p = goalEntity != null ? nav.createPath(goalEntity, 0) : nav.createPath(target, kind == KIND_STAND ? range : 1);
-            boolean ok = p != null && (p.canReach() || endsNear(p, target));
+            boolean ok = p != null && (p.canReach() || (endsNear(p, target) && !wallBetween(p.getEndNode())));
             // Todeszonen (viele tote Zombies / Fallen) umgehen: lieber selbst einen Weg suchen, notfalls graben
             if (ok && tactical && b.has(Skill.AVOID_KILLZONES) && b.now() >= tacticalRetryAt && crossesDanger(p)) {
                 nav.stop();
@@ -230,6 +232,18 @@ public final class Navigator {
         }
         if (unreachable && !tactical) return Status.NO_PATH;
         return Status.MOVING;
+    }
+
+    /**
+     * Endet der Weg zwar direkt neben dem Ziel, aber mit einer Wand dazwischen? Dann ist es nicht erreichbar
+     * (sonst stuende der Zombie ewig draussen vor der Mauer, statt sich durchzugraben oder zu sprengen).
+     */
+    private boolean wallBetween(@Nullable Node end) {
+        if (end == null || kind != KIND_ATTACK || goalEntity == null) return false;
+        Vec3 from = new Vec3(end.x + 0.5, end.y + 1.5, end.z + 0.5);
+        Vec3 to = goalEntity.getEyePosition();
+        HitResult hit = b.level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, b.mob));
+        return hit.getType() == HitResult.Type.BLOCK;
     }
 
     private boolean crossesDanger(Path p) {
