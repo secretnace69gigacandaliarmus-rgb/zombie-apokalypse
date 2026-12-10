@@ -169,6 +169,9 @@ public final class ZombieBrain {
     public int statDelivered;
     public int statCrafted;
     public int statSmelted;
+    public int statPortals;
+    /** Nur fuer Tests: KI anhalten, damit ein Test einzelne Bausteine steuern kann. */
+    public boolean testFrozen;
 
     // Fuer Tests
     public Boolean allowClimb;
@@ -302,7 +305,7 @@ public final class ZombieBrain {
     // ================================================================== Haupt-Tick
 
     public void tick() {
-        if (!isActive()) return;
+        if (!isActive() || testFrozen) return;
         try {
             long now = level.getGameTime();
             combat.tickCooldowns();

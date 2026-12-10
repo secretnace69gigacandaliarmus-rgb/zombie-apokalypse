@@ -4,6 +4,7 @@ import de.nacedev.zombieapokalypse.ZombieApokalypse;
 import de.nacedev.zombieapokalypse.ai.Gear;
 import de.nacedev.zombieapokalypse.ai.Role;
 import de.nacedev.zombieapokalypse.ai.ZombieBrain;
+import de.nacedev.zombieapokalypse.ai.task.PortalTask;
 import de.nacedev.zombieapokalypse.core.SmartZombies;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -14,6 +15,7 @@ import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
@@ -183,6 +185,29 @@ public final class ZombieGameTests {
                     + " Waffe-Stufe: " + Gear.bestTier(b, Gear.Slot.WEAPON) + info(z, b));
             helper.assertTrue(b.statSmelted >= 1 && b.statCrafted >= 3, "Eisenschwert ohne Schmelzen/Craften?" + info(z, b));
             ZombieApokalypse.LOGGER.info("[ZombieTest] Selbst ausgeruestet: {} Rezepte gecraftet, {} Erze geschmolzen{}", b.statCrafted, b.statSmelted, info(z, b));
+        });
+    }
+
+    /** Ein eigenes Netherportal bauen: 10 Obsidian als Rahmen setzen und mit dem Feuerzeug entzuenden. */
+    @GameTest(template = "flat", timeoutTicks = 900, batch = "portal")
+    public static void buildsNetherPortal(GameTestHelper helper) {
+        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(1, 2, 1));
+        ZombieBrain b = brainOf(helper, z);
+        b.testFrozen = true;
+        b.inv.add(new ItemStack(Items.OBSIDIAN, 10));
+        b.inv.add(new ItemStack(Items.FLINT_AND_STEEL));
+        PortalTask.PortalBuilder builder = new PortalTask.PortalBuilder(b);
+        int[] result = {0};
+        helper.onEachTick(() -> {
+            if (result[0] == 0) result[0] = builder.tick();
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(ZombieBrain.ERRORS == 0, "KI-Fehler aufgetreten" + info(z, b));
+            helper.assertTrue(builder.inside != null, "Kein Bauplatz fuer das Portal gefunden" + info(z, b));
+            helper.assertTrue(result[0] >= 0, "Portalbau gescheitert, Obsidian uebrig: " + b.inv.count(Items.OBSIDIAN) + info(z, b));
+            helper.assertTrue(result[0] == 1 && helper.getLevel().getBlockState(builder.inside).is(Blocks.NETHER_PORTAL),
+                    "Noch kein Portal, Obsidian uebrig: " + b.inv.count(Items.OBSIDIAN) + info(z, b));
+            ZombieApokalypse.LOGGER.info("[ZombieTest] Netherportal gebaut und entzuendet bei {}{}", builder.inside, info(z, b));
         });
     }
 

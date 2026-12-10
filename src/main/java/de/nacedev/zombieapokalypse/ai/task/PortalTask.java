@@ -40,7 +40,7 @@ public final class PortalTask extends Task {
     private BlockPos portal;
     private BlockPos relight;
     private Task sub;
-    private Build build;
+    private PortalBuilder build;
     private int insideTicks;
     private int searchTimer;
 
@@ -79,7 +79,10 @@ public final class PortalTask extends Task {
             b.setIntent(Intent.BUILD_PORTAL);
             int r = build.tick();
             if (r == 0) return Status.RUNNING;
-            if (r > 0) portal = build.inside;
+            if (r > 0) {
+                portal = build.inside;
+                share();
+            }
             build = null;
             if (r < 0) return Status.FAILED;
         }
@@ -99,7 +102,7 @@ public final class PortalTask extends Task {
 
         if (b.has(Skill.BUILD_PORTALS)) {
             if (b.inv.count(Items.OBSIDIAN) >= 10 && hasIgniter()) {
-                build = new Build();
+                build = new PortalBuilder(b);
                 return Status.RUNNING;
             }
             Task s = supplies();
@@ -184,10 +187,14 @@ public final class PortalTask extends Task {
     }
 
     private boolean hasIgniter() {
+        return hasIgniter(b);
+    }
+
+    public static boolean hasIgniter(ZombieBrain b) {
         return b.inv.has(Items.FLINT_AND_STEEL) || b.inv.has(Items.FIRE_CHARGE);
     }
 
-    private void useIgniter() {
+    private static void useIgniter(ZombieBrain b) {
         ItemStack fs = b.inv.find(s -> s.is(Items.FLINT_AND_STEEL));
         if (!fs.isEmpty()) {
             fs.hurtAndBreak(1, b.mob, e -> e.broadcastBreakEvent(EquipmentSlot.MAINHAND));
@@ -200,11 +207,11 @@ public final class PortalTask extends Task {
     }
 
     /** Entzuendet einen Obsidian-Rahmen. */
-    private boolean ignite(BlockPos inside) {
-        if (!b.canGrief()) return false;
+    public static boolean ignite(ZombieBrain b, BlockPos inside) {
+        if (!b.canGrief() || !hasIgniter(b)) return false;
         BlockState here = b.level.getBlockState(inside);
         if (!here.isAir() && !here.canBeReplaced()) return false;
-        useIgniter();
+        useIgniter(b);
         b.level.setBlock(inside, BaseFireBlock.getState(b.level, inside), 11);
         if (!b.level.getBlockState(inside).is(Blocks.NETHER_PORTAL)) {
             Optional<PortalShape> shape = PortalShape.findEmptyPortalShape(b.level, inside, Direction.Axis.X);
@@ -233,7 +240,7 @@ public final class PortalTask extends Task {
         }
         b.nav.stop();
         b.mob.getLookControl().setLookAt(relight.getX() + 0.5, relight.getY() + 0.2, relight.getZ() + 0.5);
-        if (ignite(relight)) {
+        if (ignite(b, relight)) {
             portal = relight;
             share();
         }
@@ -253,16 +260,19 @@ public final class PortalTask extends Task {
     }
 
     /** Eigenes Portal: 4x5-Rahmen aus 10 Obsidian setzen und anzuenden. */
-    private final class Build {
+    public static final class PortalBuilder {
+        private final ZombieBrain b;
         BlockPos origin;
         Direction along;
         Direction perp;
-        BlockPos inside;
+        public BlockPos inside;
         final List<BlockPos> frame = new ArrayList<>();
         int idx;
         int timer;
+        int placeFails;
 
-        Build() {
+        public PortalBuilder(ZombieBrain b) {
+            this.b = b;
             pickSite();
         }
 
@@ -317,7 +327,7 @@ public final class PortalTask extends Task {
         }
 
         /** 1 fertig, 0 laeuft, -1 gescheitert. */
-        int tick() {
+        public int tick() {
             if (origin == null) return -1;
             Zombie mob = b.mob;
             if (idx < frame.size()) {
@@ -333,19 +343,20 @@ public final class PortalTask extends Task {
                     mob.getLookControl().setLookAt(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5);
                     if (++timer % 6 != 0) return 0;
                     if (!b.inv.has(Items.OBSIDIAN)) return -1;
-                    if (!b.placeBlock(p, Blocks.OBSIDIAN.defaultBlockState())) return -1;
+                    if (!b.placeBlock(p, Blocks.OBSIDIAN.defaultBlockState())) {
+                        // Vielleicht steht gerade jemand im Weg - kurz warten
+                        return ++placeFails > 25 ? -1 : 0;
+                    }
                     b.inv.remove(Items.OBSIDIAN, 1);
+                    b.setIntent(Intent.BUILD_PORTAL);
                 }
                 idx++;
                 return 0;
             }
-            if (!hasIgniter()) return -1;
+            if (!hasIgniter(b)) return -1;
             mob.getLookControl().setLookAt(inside.getX() + 0.5, inside.getY() + 0.2, inside.getZ() + 0.5);
-            boolean ok = ignite(inside);
-            if (ok) {
-                portal = inside;
-                share();
-            }
+            boolean ok = ignite(b, inside);
+            if (ok) b.statPortals++;
             return ok ? 1 : -1;
         }
     }
