@@ -267,7 +267,9 @@ public final class ZombieGameTests {
         helper.setBlock(new BlockPos(3, 2, 3), Blocks.STONE_BUTTON.defaultBlockState()
                 .setValue(ButtonBlock.FACE, AttachFace.WALL)
                 .setValue(ButtonBlock.FACING, Direction.WEST));
-        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(6, 1, 4));
+        // Dorfbewohner bleibt hinten im Raum stehen (sonst laeuft er an die Tuer und ist "nah genug")
+        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(7, 1, 4));
+        v.setNoAi(true);
         Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(1, 1, 4));
         z.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         ZombieBrain b = brainOf(helper, z);

@@ -148,7 +148,7 @@ public final class HuntTask extends Task {
             }
         }
 
-        boolean tactical = b.has(Skill.DIG) || b.has(Skill.BUILD) || b.has(Skill.CLIMB);
+        boolean tactical = b.has(Skill.DIG) || b.has(Skill.BUILD) || b.has(Skill.CLIMB) || b.has(Skill.PRESS_BUTTONS);
         BlockPos predicted = intercept(t, dist);
         if (predicted != null) {
             b.nav.moveTo(predicted, 1, b.chaseSpeed(), tactical, Navigator.KIND_STAND);
@@ -169,7 +169,7 @@ public final class HuntTask extends Task {
         BlockPos goal = b.lastKnownPos();
         if (goal == null || b.targetLost(b.now())) return Status.FAILED;
         b.setIntent(Intent.TRACK);
-        boolean tactical = b.has(Skill.DIG) || b.has(Skill.BUILD);
+        boolean tactical = b.has(Skill.DIG) || b.has(Skill.BUILD) || b.has(Skill.PRESS_BUTTONS);
         b.nav.moveTo(goal, 1, b.walkSpeed() * 1.15, tactical, Navigator.KIND_STAND);
         Navigator.Status st = b.nav.tick();
         if (st == Navigator.Status.ARRIVED || (st == Navigator.Status.NO_PATH && b.nav.isUnreachable())) {

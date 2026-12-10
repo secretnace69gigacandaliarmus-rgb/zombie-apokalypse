@@ -6,6 +6,7 @@ import de.nacedev.zombieapokalypse.ai.Role;
 import de.nacedev.zombieapokalypse.ai.Skill;
 import de.nacedev.zombieapokalypse.ai.ZombieBrain;
 import de.nacedev.zombieapokalypse.ai.nav.Navigator;
+import de.nacedev.zombieapokalypse.core.SmartZombies;
 import de.nacedev.zombieapokalypse.economy.ZombieInventory;
 import de.nacedev.zombieapokalypse.world.Squad;
 import net.minecraft.core.particles.ParticleTypes;
@@ -16,6 +17,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Predicate;
 
 /**
@@ -38,14 +41,20 @@ public final class DeliverTask extends Task {
     public static Task maybe(ZombieBrain b) {
         if (!b.has(Skill.TEAM_GEAR)) return null;
         Squad sq = b.squad();
-        if (sq == null || sq.size() < 2) return null;
+        // Kameraden: der eigene Trupp und alle schlauen Zombies in der Naehe
+        List<ZombieBrain> mates = new ArrayList<>();
+        if (sq != null) mates.addAll(sq.brains());
+        for (ZombieBrain o : SmartZombies.brainsIn(b.level, b.mob.getBoundingBox().inflate(24, 8, 24))) {
+            if (!mates.contains(o)) mates.add(o);
+        }
+        if (mates.size() < 2) return null;
         // 1) Ueberzaehlige Ausruestung an den, der sie am meisten braucht
         for (int i = 0; i < ZombieInventory.SIZE; i++) {
             ItemStack s = b.inv.items.get(i);
             if (s.isEmpty() || !Gear.isGear(s) || !Gear.isSpare(b, s)) continue;
             ZombieBrain best = null;
             double bestGain = 0;
-            for (ZombieBrain o : sq.brains()) {
+            for (ZombieBrain o : mates) {
                 if (o == b || o.mob.distanceToSqr(b.mob) > 40 * 40 || o.hasTarget()) continue;
                 double gain = Gear.upgradeValue(o, s);
                 if (gain > bestGain) {
@@ -59,7 +68,7 @@ public final class DeliverTask extends Task {
             }
         }
         // 2) Rohstoffe zum Schmied
-        if (b.role != Role.SMITH) {
+        if (sq != null && b.role != Role.SMITH) {
             ZombieBrain smith = sq.withRole(Role.SMITH, b);
             if (smith != null && smith.mob.distanceToSqr(b.mob) < 48 * 48 && !smith.hasTarget()) {
                 int iron = b.inv.count(Items.IRON_INGOT) + b.inv.count(Gear::isIronSmeltable);
