@@ -16,6 +16,8 @@ rüsten sich selbst aus – und werden mit der Zeit immer schlauer und passen si
 - **Graben**: Tunnel durch Wände, Treppen nach unten, senkrecht runter – mit Rissen im Block und Klopfgeräuschen
 - Türen öffnen, Zauntore öffnen, bei **Eisentüren den Knopf oder Hebel daneben drücken** (sonst abbauen), schwimmen statt ertrinken
 - **Wassereimer-Trick** bei tiefen Stürzen
+- Sie planen **ganze Türme und Brücken am Stück** und kombinieren Brückenbau mit Sprint-Sprüngen
+- Stehen sie draußen vor deiner Mauer, merken sie, dass das nicht reicht, und **graben oder sprengen sich durch**
 
 Dafür hat jeder Zombie eine eigene Wegsuche, die Laufen, Graben, Bauen, Klettern und Springen kombiniert
 und den schnellsten Weg zu dir findet – egal ob du **tief unter der Erde** oder **oben auf einem Turm** bist.
@@ -38,6 +40,7 @@ und den schnellsten Weg zu dir findet – egal ob du **tief unter der Erde** ode
 - Im **Zickzack** auf dich zu, wenn sie keinen Schild haben
 - **Bögen** (sie sammeln sogar deine verschossenen Pfeile ein) und **Enderperlen**
 - Gegen starke Spieler warten sie auf **Verstärkung** und greifen dann **von mehreren Seiten** an
+- **Reichweite wie ein Spieler** (ab Stufe 6): Sie schlagen auch nach unten, z. B. in deine Grube
 - **Äxte gegen Schilde**: Blockst du mit dem Schild, holen sie die Axt raus und schalten ihn aus
 - **PvP-Ausweichen**: Zwischen zwei Schlägen kreisen sie seitlich um dich, kurz vorm nächsten Schlag springen sie rein
 - **Blut wittern**: Hast du wenig Leben oder isst gerade, greifen alle sofort an – kein Abwarten mehr
@@ -137,8 +140,10 @@ In den `mods`-Ordner einer Minecraft-**1.20.1**-Installation mit **Forge 47.x** 
 
 ## Automatisch getestet
 
-Bei jedem Build laufen 14 Tests in einer echten Minecraft-Welt. Der Timer muss alle 30 Minuten eine Stufe weiterschalten
-und richtig herunterzählen. Ein Zombie muss jeweils …
+Bei jedem Build laufen 14 Tests in einer echten Minecraft-Welt. Die Tests sind streng: Der Zombie muss wirklich beim Ziel
+ankommen (Sichtkontakt, keine Wand dazwischen) und es auf die erwartete Art geschafft haben. Nur wenn alle bestehen,
+wird eine neue Version veröffentlicht. Der Timer muss alle 30 Minuten eine Stufe weiterschalten und richtig herunterzählen.
+Ein Zombie muss jeweils …
 - sich senkrecht zu einem Ziel in einer Höhle runtergraben
 - sich zu einer entfernten Höhle durch den Stein graben
 - eine Säule bauen, um auf einen Turm zu kommen
