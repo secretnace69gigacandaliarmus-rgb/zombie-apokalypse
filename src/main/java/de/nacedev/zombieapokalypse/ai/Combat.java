@@ -145,7 +145,15 @@ public final class Combat {
     public boolean inReach(LivingEntity t) {
         double w = b.mob.getBbWidth() * 2.0;
         double reach = w * w + t.getBbWidth() + (b.level() >= 8 ? 1.4 : (b.level() >= 5 ? 0.8 : 0.3));
-        return b.mob.distanceToSqr(t.getX(), t.getY(), t.getZ()) <= reach;
+        if (b.mob.distanceToSqr(t.getX(), t.getY(), t.getZ()) <= reach) return true;
+        // Ab Stufe 6: Reichweite wie ein Spieler, gemessen von den Augen (z.B. nach unten in ein Loch schlagen)
+        if (b.level() < 6) return false;
+        Vec3 eye = b.mob.getEyePosition();
+        net.minecraft.world.phys.AABB box = t.getBoundingBox();
+        double cx = Mth.clamp(eye.x, box.minX, box.maxX);
+        double cy = Mth.clamp(eye.y, box.minY, box.maxY);
+        double cz = Mth.clamp(eye.z, box.minZ, box.maxZ);
+        return eye.distanceToSqr(cx, cy, cz) <= 2.0 * 2.0;
     }
 
     private void attack(LivingEntity t) {

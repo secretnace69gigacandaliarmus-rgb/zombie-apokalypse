@@ -57,12 +57,19 @@ public final class TacticalPathfinder {
 
     /** Ziel: nah genug an einem Lebewesen, um zuzuschlagen. */
     public static Goal attackGoal(BlockPos t) {
+        return attackGoal(t, 1);
+    }
+
+    /** @param maxAbove wie viele Bloecke der Zombie hoeher stehen darf (2 = nach unten schlagen). */
+    public static Goal attackGoal(BlockPos t, int maxAbove) {
         final int tx = t.getX(), ty = t.getY(), tz = t.getZ();
+        final int above = Math.max(1, maxAbove);
         return new Goal() {
             @Override
             public boolean reached(int x, int y, int z) {
                 int dy = y - ty;
-                return Math.abs(x - tx) <= 1 && Math.abs(z - tz) <= 1 && dy >= -1 && dy <= 1;
+                // Bis zu 2 Bloecke ueber dem Ziel reicht auch (wie ein Spieler, der nach unten schlaegt)
+                return Math.abs(x - tx) <= 1 && Math.abs(z - tz) <= 1 && dy >= -1 && dy <= above;
             }
 
             @Override

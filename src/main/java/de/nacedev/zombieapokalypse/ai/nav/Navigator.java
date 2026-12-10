@@ -336,7 +336,7 @@ public final class Navigator {
     private TacticalPathfinder buildFinder(BlockPos target) {
         TacticalPathfinder.Caps caps = b.pathCaps();
         TacticalPathfinder.Goal goal = switch (kind) {
-            case KIND_ATTACK -> TacticalPathfinder.attackGoal(target);
+            case KIND_ATTACK -> TacticalPathfinder.attackGoal(target, b.level() >= 6 ? 2 : 1);
             case KIND_TOUCH -> TacticalPathfinder.touchGoal(target);
             default -> TacticalPathfinder.standGoal(target, range);
         };

@@ -19,6 +19,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -32,6 +33,8 @@ public final class BreachTask extends Task {
     private int phase;
     private int timer;
     private PrimedTnt primed;
+    private int awayX;
+    private int awayZ;
 
     public BreachTask(ZombieBrain b, LivingEntity target) {
         super(b);
@@ -59,6 +62,9 @@ public final class BreachTask extends Task {
         BlockHitResult hit = b.level.clip(new ClipContext(b.mob.getEyePosition(), target.getEyePosition(), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, b.mob));
         if (hit.getType() != HitResult.Type.BLOCK) return;
         BlockPos s = hit.getBlockPos().relative(hit.getDirection());
+        awayX = hit.getDirection().getStepX();
+        awayZ = hit.getDirection().getStepZ();
+        if (awayX == 0 && awayZ == 0) awayX = 1;
         for (int i = 0; i < 3 && BlockInfo.passable(b.level.getBlockState(s.below())); i++) s = s.below();
         if (b.level.getBlockState(s).canBeReplaced()) spot = s.immutable();
     }
@@ -71,6 +77,15 @@ public final class BreachTask extends Task {
         switch (phase) {
             case 0 -> {
                 if (mob.position().distanceTo(Vec3.atCenterOf(spot)) < 2.6) {
+                    // Nicht selbst auf dem Platz fuer das TNT stehen: einen Schritt zurueck
+                    if (mob.getBoundingBox().inflate(0.05).intersects(new AABB(spot))) {
+                        Vec3 back = mob.position().subtract(Vec3.atBottomCenterOf(spot));
+                        back = new Vec3(back.x, 0, back.z);
+                        if (back.lengthSqr() < 0.01) back = new Vec3(awayX, 0, awayZ);
+                        Vec3 dest = Vec3.atBottomCenterOf(spot).add(back.normalize().scale(1.6));
+                        mob.getMoveControl().setWantedPosition(dest.x, mob.getY(), dest.z, 0.8);
+                        return Status.RUNNING;
+                    }
                     b.nav.stop();
                     phase = 1;
                 } else {
