@@ -34,7 +34,19 @@ import java.util.function.BooleanSupplier;
 public final class ZombieGameTests {
     private ZombieGameTests() {}
 
+    /** Haelt die Chunks des Testbereichs geladen, damit benachbarte Tests sie nicht entladen. */
+    private static void keepLoaded(GameTestHelper helper) {
+        BlockPos a = helper.absolutePos(new BlockPos(-4, 0, -4));
+        BlockPos c = helper.absolutePos(new BlockPos(16, 0, 16));
+        int minX = Math.min(a.getX(), c.getX()) >> 4, maxX = Math.max(a.getX(), c.getX()) >> 4;
+        int minZ = Math.min(a.getZ(), c.getZ()) >> 4, maxZ = Math.max(a.getZ(), c.getZ()) >> 4;
+        for (int cx = minX; cx <= maxX; cx++) {
+            for (int cz = minZ; cz <= maxZ; cz++) helper.getLevel().setChunkForced(cx, cz, true);
+        }
+    }
+
     private static ZombieBrain brainOf(GameTestHelper helper, Zombie z, Role role) {
+        keepLoaded(helper);
         ZombieBrain b = SmartZombies.brain(z);
         if (b == null) {
             helper.fail("Zombie hat kein Gehirn");
