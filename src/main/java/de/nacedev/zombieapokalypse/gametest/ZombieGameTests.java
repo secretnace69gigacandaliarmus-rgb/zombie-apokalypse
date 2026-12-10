@@ -79,11 +79,18 @@ public final class ZombieGameTests {
             // "Nah" zaehlt nur ohne Wand dazwischen
             boolean near = z.isAlive() && v.isAlive() && z.distanceTo(v) < 2.7 && z.hasLineOfSight(v);
             boolean hurt = !v.isAlive() || v.getHealth() < v.getMaxHealth();
-            helper.assertTrue(near || hurt, "Zombie ist noch nicht beim Dorfbewohner" + info(z, b));
-            helper.assertTrue(usedTechnique.getAsBoolean(), "Ziel erreicht, aber nicht durch " + how + info(z, b) + victim(v));
+            helper.assertTrue(near || hurt, "Zombie ist noch nicht beim Dorfbewohner" + info(z, b) + where(helper, z, v));
+            helper.assertTrue(usedTechnique.getAsBoolean(), "Ziel erreicht, aber nicht durch " + how + info(z, b) + where(helper, z, v));
             ZombieApokalypse.LOGGER.info("[ZombieTest] {} geschafft{}", how, info(z, b));
             cleanup(z, v);
         });
+    }
+
+    /** Positionen relativ zur Teststruktur (Schicht = y - 1) und Zustand des Dorfbewohners. */
+    private static String where(GameTestHelper helper, Zombie z, Villager v) {
+        BlockPos o = helper.absolutePos(BlockPos.ZERO);
+        return " | rel: Zombie " + z.blockPosition().subtract(o).toShortString() + " Dorfbewohner " + v.blockPosition().subtract(o).toShortString()
+                + " Abstand=" + String.format("%.1f", z.distanceTo(v)) + " Sicht=" + z.hasLineOfSight(v) + victim(v);
     }
 
     /** Was ist mit dem Dorfbewohner passiert? */
