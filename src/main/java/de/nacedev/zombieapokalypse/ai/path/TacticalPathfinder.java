@@ -514,7 +514,10 @@ public final class TacticalPathfinder {
     private void expand(Node n) {
         final int x = n.x, y = n.y, z = n.z;
         final boolean inWater = isWater(x, y, z);
-        final boolean standing = floorOk(x, y - 1, z);
+        // Der Block, den dieser Schritt unter sich setzt (Saeule/Bruecke), zaehlt schon als Boden:
+        // so kann ein ganzer Turm oder eine ganze Bruecke in einem Stueck geplant werden
+        final boolean placedFloor = n.place != NONE && n.place == BlockPos.asLong(x, y - 1, z);
+        final boolean standing = floorOk(x, y - 1, z) || placedFloor;
         final boolean onLadder = climbable(x, y, z);
         final boolean clinging = caps.canClimb && !standing && !inWater && clingWall(x, y, z) != null;
         final boolean supported = standing || inWater || onLadder;
