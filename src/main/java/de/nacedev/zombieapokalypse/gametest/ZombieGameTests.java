@@ -183,7 +183,8 @@ public final class ZombieGameTests {
         b.allowDig = false;
         b.inv.add(new ItemStack(Items.COBBLESTONE, 32));
         b.forceTarget(v);
-        reachVillager(helper, z, b, v, "Brueckenbau", () -> b.statPlaced >= 3);
+        // 4 Bloecke Abgrund: ohne Bruecke nicht zu schaffen (Sprint-Sprung schafft hoechstens 2)
+        reachVillager(helper, z, b, v, "Brueckenbau", () -> b.statPlaced >= 2);
     }
 
     /** Sich durch eine Steinmauer zu einem eingeschlossenen Ziel graben. */
