@@ -4,7 +4,6 @@ import de.nacedev.zombieapokalypse.Config;
 import de.nacedev.zombieapokalypse.ZombieApokalypse;
 import de.nacedev.zombieapokalypse.ai.Gear;
 import de.nacedev.zombieapokalypse.ai.Role;
-import de.nacedev.zombieapokalypse.ai.path.TacticalPathfinder;
 import de.nacedev.zombieapokalypse.ai.ZombieBrain;
 import de.nacedev.zombieapokalypse.ai.task.PortalTask;
 import de.nacedev.zombieapokalypse.core.SmartZombies;
@@ -32,6 +31,9 @@ import java.util.function.BooleanSupplier;
 @GameTestHolder(ZombieApokalypse.MODID)
 @PrefixGameTestTemplate(false)
 public final class ZombieGameTests {
+    // Hinweis: In 1.20.1 liegt die Teststruktur einen Block ueber dem Test-Ursprung.
+    // Strukturschicht L entspricht also y = L + 1 in den Positionen unten (Boden = Schicht 0 -> Stehen auf y = 2).
+
     private ZombieGameTests() {}
 
     /** Haelt die Chunks des Testbereichs geladen, damit benachbarte Tests sie nicht entladen. */
@@ -83,7 +85,7 @@ public final class ZombieGameTests {
     /** Der Zombie bekommt ein Gehirn und laeuft ohne Fehler. */
     @GameTest(template = "flat", timeoutTicks = 200, batch = "smoke")
     public static void brainWorks(GameTestHelper helper) {
-        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(4, 2, 4));
+        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(4, 3, 4));
         ZombieBrain b = brainOf(helper, z);
         helper.runAfterDelay(60, () -> {
             helper.assertTrue(b.isActive(), "Gehirn nicht aktiv");
@@ -95,8 +97,8 @@ public final class ZombieGameTests {
     /** Senkrecht nach unten graben zu einem Ziel in einer Hoehle. */
     @GameTest(template = "dig", timeoutTicks = 1200, batch = "dig")
     public static void digsDownToTarget(GameTestHelper helper) {
-        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(3, 2, 3));
-        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(3, 11, 3));
+        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(3, 3, 3));
+        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(3, 12, 3));
         z.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_PICKAXE));
         ZombieBrain b = brainOf(helper, z);
         b.allowBuild = false;
@@ -108,8 +110,8 @@ public final class ZombieGameTests {
     /** Schraeg nach unten graben (Schacht + Tunnel/Treppe) zu einer entfernten Hoehle. */
     @GameTest(template = "dig2", timeoutTicks = 1600, batch = "dig2")
     public static void digsDiagonallyToTarget(GameTestHelper helper) {
-        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(9, 2, 3));
-        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(2, 11, 3));
+        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(9, 3, 3));
+        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(2, 12, 3));
         z.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_PICKAXE));
         ZombieBrain b = brainOf(helper, z);
         b.allowBuild = false;
@@ -121,8 +123,8 @@ public final class ZombieGameTests {
     /** Ohne Klettern: eine Saeule bauen, um auf einen Turm zu kommen. */
     @GameTest(template = "pillar", timeoutTicks = 1400, batch = "pillar")
     public static void pillarsUpToTarget(GameTestHelper helper) {
-        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(5, 6, 5));
-        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(1, 1, 5));
+        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(5, 7, 5));
+        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(1, 2, 5));
         ZombieBrain b = brainOf(helper, z);
         b.allowClimb = false;
         b.allowDig = false;
@@ -134,8 +136,8 @@ public final class ZombieGameTests {
     /** Ohne Bloecke: die Wand hochklettern. */
     @GameTest(template = "pillar", timeoutTicks = 1400, batch = "climb")
     public static void climbsUpToTarget(GameTestHelper helper) {
-        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(5, 6, 5));
-        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(1, 1, 5));
+        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(5, 7, 5));
+        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(1, 2, 5));
         ZombieBrain b = brainOf(helper, z);
         b.allowBuild = false;
         b.allowDig = false;
@@ -147,8 +149,8 @@ public final class ZombieGameTests {
     /** Ueber einen Abgrund eine Bruecke bauen. */
     @GameTest(template = "gap", timeoutTicks = 1400, batch = "bridge")
     public static void bridgesGap(GameTestHelper helper) {
-        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(10, 4, 2));
-        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(1, 6, 2));
+        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(10, 5, 2));
+        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(1, 7, 2));
         ZombieBrain b = brainOf(helper, z);
         b.allowClimb = false;
         b.allowDig = false;
@@ -160,8 +162,8 @@ public final class ZombieGameTests {
     /** Sich durch eine Steinmauer zu einem eingeschlossenen Ziel graben. */
     @GameTest(template = "box", timeoutTicks = 1400, batch = "tunnel")
     public static void tunnelsThroughWall(GameTestHelper helper) {
-        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(6, 1, 4));
-        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(1, 1, 4));
+        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(6, 2, 4));
+        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(1, 2, 4));
         z.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.STONE_PICKAXE));
         ZombieBrain b = brainOf(helper, z);
         b.allowBuild = false;
@@ -173,8 +175,8 @@ public final class ZombieGameTests {
     /** Ohne Graben/Bauen/Klettern: TNT an die Bunkerwand legen und sprengen. */
     @GameTest(template = "box", timeoutTicks = 1600, batch = "tnt")
     public static void breachesWithTnt(GameTestHelper helper) {
-        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(6, 1, 4));
-        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(1, 1, 4));
+        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(6, 2, 4));
+        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(1, 2, 4));
         ZombieBrain b = brainOf(helper, z, Role.DEMOLISHER);
         b.allowBuild = false;
         b.allowClimb = false;
@@ -187,7 +189,7 @@ public final class ZombieGameTests {
     /** Selbst ausruesten: Holz -> Werkbank -> Werkzeug -> Stein abbauen -> Ofen -> Eisen schmelzen -> Eisenschwert. */
     @GameTest(template = "flat", timeoutTicks = 4000, batch = "economy")
     public static void craftsIronSword(GameTestHelper helper) {
-        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(4, 2, 4));
+        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(4, 3, 4));
         z.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         ZombieBrain b = brainOf(helper, z);
         b.allowEconomy = true;
@@ -208,7 +210,7 @@ public final class ZombieGameTests {
     /** Ein eigenes Netherportal bauen: 10 Obsidian als Rahmen setzen und mit dem Feuerzeug entzuenden. */
     @GameTest(template = "flat", timeoutTicks = 900, batch = "portal")
     public static void buildsNetherPortal(GameTestHelper helper) {
-        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(1, 2, 1));
+        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(1, 3, 1));
         ZombieBrain b = brainOf(helper, z);
         b.testFrozen = true;
         b.inv.add(new ItemStack(Items.OBSIDIAN, 10));
@@ -252,8 +254,8 @@ public final class ZombieGameTests {
     /** Ziel steht oben auf einer schmalen Saeule: den Block unter seinen Fuessen wegschlagen statt hochzuklettern. */
     @GameTest(template = "tower", timeoutTicks = 900, batch = "undermine")
     public static void underminesTower(GameTestHelper helper) {
-        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(4, 4, 4));
-        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(1, 1, 4));
+        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(4, 5, 4));
+        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(1, 2, 4));
         z.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         ZombieBrain b = brainOf(helper, z);
         b.allowBuild = false;
@@ -265,34 +267,22 @@ public final class ZombieGameTests {
     /** Eisentuer ohne Spitzhacke: den Knopf daneben druecken und durchgehen. */
     @GameTest(template = "irondoor", timeoutTicks = 1200, batch = "button")
     public static void pressesButtonForIronDoor(GameTestHelper helper) {
-        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(6, 1, 4));
-        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(1, 1, 4));
+        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(6, 2, 4));
+        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(1, 2, 4));
         z.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         ZombieBrain b = brainOf(helper, z);
         b.allowDig = false;
         b.allowBuild = false;
         b.allowClimb = false;
         b.forceTarget(v);
-        int[] tick = {0};
-        helper.onEachTick(() -> {
-            if (++tick[0] % 25 != 0 || tick[0] > 400) return;
-            TacticalPathfinder.Step st = b.nav.currentStep();
-            BlockPos feet = z.blockPosition();
-            ZombieApokalypse.LOGGER.info("[ZombieTest] Tuer-Diagnose t={} zombie={} y={} leben={} lebt={} schaden={} fuesse={} kopf={} imBlock={} ziel={} leben={} nav={} unerreichbar={} schritt={} verlauf={}",
-                    tick[0], feet.toShortString(), String.format("%.2f", z.getY()), z.getHealth(), z.isAlive(),
-                    z.getLastDamageSource() == null ? "-" : z.getLastDamageSource().getMsgId(),
-                    helper.getLevel().getBlockState(feet).getBlock(), helper.getLevel().getBlockState(feet.above()).getBlock(), z.isInWall(),
-                    v.blockPosition().toShortString(), v.getHealth(), b.nav.lastStatus(), b.nav.isUnreachable(),
-                    st == null ? "-" : st.type + " " + st.pos.toShortString() + " breaks=" + st.breaks.size(), b.trace());
-        });
         reachVillager(helper, z, b, v, "Knopf druecken", () -> b.statButtons >= 1);
     }
 
     /** Der Schmied gibt seine Ersatz-Ruestung einem Kameraden aus dem Trupp. */
     @GameTest(template = "flat", timeoutTicks = 1600, batch = "team")
     public static void equipsTeammate(GameTestHelper helper) {
-        Zombie smith = helper.spawn(EntityType.ZOMBIE, new BlockPos(2, 2, 4));
-        Zombie mate = helper.spawn(EntityType.ZOMBIE, new BlockPos(6, 2, 4));
+        Zombie smith = helper.spawn(EntityType.ZOMBIE, new BlockPos(2, 3, 4));
+        Zombie mate = helper.spawn(EntityType.ZOMBIE, new BlockPos(6, 3, 4));
         smith.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
         mate.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
         ZombieBrain a = brainOf(helper, smith, Role.SMITH);
