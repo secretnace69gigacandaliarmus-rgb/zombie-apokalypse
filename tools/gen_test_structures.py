@@ -142,6 +142,17 @@ def main():
                     b[(x, y, z)] = STONE
     write_structure(os.path.join(root, "box.nbt"), (11, 6, 9), b)
 
+    # tower: 1x1 Erdsaeule (3 hoch), oben ein Glaskaefig fuer den Dorfbewohner
+    b = {}
+    floor(b, 9, 9, 0)
+    for y in range(1, 4):
+        b[(4, y, 4)] = "minecraft:dirt"
+    for y in (4, 5):
+        for (x, z) in ((3, 4), (5, 4), (4, 3), (4, 5)):
+            b[(x, y, z)] = "minecraft:glass"
+    b[(4, 6, 4)] = "minecraft:glass"
+    write_structure(os.path.join(root, "tower.nbt"), (9, 8, 9), b)
+
 
 if __name__ == "__main__":
     main()

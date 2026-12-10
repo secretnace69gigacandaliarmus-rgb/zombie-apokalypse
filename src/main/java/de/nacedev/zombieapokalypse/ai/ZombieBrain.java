@@ -116,6 +116,7 @@ public final class ZombieBrain {
     public final BlockBreaker breaker;
     public final Navigator nav;
     public final Combat combat;
+    public final Undermine undermine;
     public Role role;
     public long lastAlertTick = -10000;
 
@@ -160,6 +161,8 @@ public final class ZombieBrain {
     private BlockPos cachedFurnace;
     private final EnumMap<Adapt, Double> adaptCache = new EnumMap<>(Adapt.class);
     private long adaptTick = -1000;
+    private double armorCache;
+    private boolean sneakSilenced;
 
     // Statistik (fuer Tests und /apokalypse)
     public int statBroken;
@@ -170,6 +173,9 @@ public final class ZombieBrain {
     public int statCrafted;
     public int statSmelted;
     public int statPortals;
+    public int statUndermined;
+    public int statButtons;
+    public int statShieldsBroken;
     /** Nur fuer Tests: KI anhalten, damit ein Test einzelne Bausteine steuern kann. */
     public boolean testFrozen;
 
@@ -185,6 +191,7 @@ public final class ZombieBrain {
         this.breaker = new BlockBreaker(this);
         this.nav = new Navigator(this);
         this.combat = new Combat(this);
+        this.undermine = new Undermine(this);
     }
 
     // ================================================================== Lebenszyklus
@@ -202,6 +209,10 @@ public final class ZombieBrain {
             counted = true;
         }
         active = true;
+        if (sneakSilenced) {
+            mob.setSilent(false);
+            sneakSilenced = false;
+        }
         applyAttributes();
         if (debugNamed && !DEBUG_NAMES) {
             mob.setCustomName(null);
@@ -297,6 +308,7 @@ public final class ZombieBrain {
         try {
             nav.stop();
             breaker.reset();
+            setSneaking(false);
         } catch (Throwable ignored) {
         }
         restoreVanillaGoals();
@@ -745,6 +757,44 @@ public final class ZombieBrain {
         return adaptCache.getOrDefault(a, 0.0);
     }
 
+    /** Wie gut der gejagte/naechste Spieler gepanzert ist (Mittelwert der Ruestungspunkte). */
+    public double playerArmor() {
+        long now = now();
+        if (now - adaptTick > 100) refreshAdapt(now);
+        return armorCache;
+    }
+
+    /** Wettruesten: gegen gut gepanzerte Spieler holen sie sich frueher Diamanten. */
+    public boolean armsRace() {
+        return has(Skill.ARMS_RACE) && has(Skill.SMELT) && playerArmor() >= 12;
+    }
+
+    /** Hat das Ziel wenig Leben oder isst gerade? Dann wittern die Zombies Blut. */
+    public boolean targetWeak() {
+        if (!has(Skill.EXPLOIT_WEAKNESS) || resourceHunt) return false;
+        LivingEntity t = target();
+        if (!(t instanceof Player p)) return false;
+        if (p.getHealth() <= 6f) return true;
+        return p.isUsingItem() && p.getUseItem().isEdible();
+    }
+
+    /** Lautlos schleichen (keine Geraeusche), solange der Spieler nicht hinsieht. */
+    public void setSneaking(boolean on) {
+        if (on) {
+            if (!mob.isSilent()) {
+                mob.setSilent(true);
+                sneakSilenced = true;
+            }
+        } else if (sneakSilenced) {
+            mob.setSilent(false);
+            sneakSilenced = false;
+        }
+    }
+
+    public boolean isSneaking() {
+        return sneakSilenced;
+    }
+
     public EnumMap<Adapt, Double> adaptSnapshot() {
         adapt(Adapt.MELEE);
         return new EnumMap<>(adaptCache);
@@ -753,7 +803,8 @@ public final class ZombieBrain {
     private void refreshAdapt(long now) {
         adaptTick = now;
         adaptCache.clear();
-        if (!Config.LEARNING.get() || level == null) return;
+        armorCache = 0;
+        if (level == null) return;
         UUID pid = null;
         LivingEntity t = target();
         if (t instanceof Player) pid = t.getUUID();
@@ -764,6 +815,8 @@ public final class ZombieBrain {
         if (pid == null) return;
         PlayerProfile prof = ApocalypseData.get(level.getServer()).peekProfile(pid);
         if (prof == null) return;
+        armorCache = prof.armor;
+        if (!Config.LEARNING.get()) return;
         double strength = Math.min(1.0, level() / 6.0);
         for (Adapt a : Adapt.values()) adaptCache.put(a, prof.weight(a) * strength);
     }
@@ -772,6 +825,7 @@ public final class ZombieBrain {
         double s = 1.0 + 0.02 * level();
         if (role == Role.HUNTER) s += 0.08;
         s *= 1 + 0.12 * adapt(Adapt.FLEE);
+        if (targetWeak()) s *= 1.12;
         return s * Config.SPEED_MULTIPLIER.get();
     }
 
@@ -798,6 +852,7 @@ public final class ZombieBrain {
         c.canClimb = has(Skill.CLIMB);
         c.canParkour = has(Skill.PARKOUR);
         c.canOpenDoors = true;
+        c.canPressButtons = has(Skill.PRESS_BUTTONS);
         c.digSpeed = digSpeed();
         c.tools = Gear.tools(this);
         c.maxBreakTicks = Config.MAX_BREAK_SECONDS.get() * 20;
@@ -1217,6 +1272,7 @@ public final class ZombieBrain {
             t.putBoolean("ResHunt", resourceHunt);
         }
         t.putBoolean("DebugNamed", debugNamed);
+        t.putBoolean("Sneak", sneakSilenced);
         return t;
     }
 
@@ -1235,6 +1291,7 @@ public final class ZombieBrain {
             resourceHunt = t.getBoolean("ResHunt");
         }
         debugNamed = t.getBoolean("DebugNamed");
+        sneakSilenced = t.getBoolean("Sneak");
     }
 
     /** Fuer Tests: ein Ziel vorgeben. */

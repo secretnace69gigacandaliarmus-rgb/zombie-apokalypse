@@ -1,5 +1,6 @@
 package de.nacedev.zombieapokalypse.ai.task;
 
+import de.nacedev.zombieapokalypse.ai.Combat;
 import de.nacedev.zombieapokalypse.ai.Gear;
 import de.nacedev.zombieapokalypse.ai.Intent;
 import de.nacedev.zombieapokalypse.ai.Skill;
@@ -10,6 +11,7 @@ import de.nacedev.zombieapokalypse.core.SmartZombies;
 import de.nacedev.zombieapokalypse.util.Msg;
 import de.nacedev.zombieapokalypse.world.Adapt;
 import de.nacedev.zombieapokalypse.world.HordeManager;
+import de.nacedev.zombieapokalypse.world.Learning;
 import de.nacedev.zombieapokalypse.world.NoiseTracker;
 import de.nacedev.zombieapokalypse.world.Squad;
 import net.minecraft.ChatFormatting;
@@ -50,6 +52,8 @@ public final class HuntTask extends Task {
     public void stop() {
         if (sub != null) sub.stop();
         sub = null;
+        b.undermine.stop();
+        b.setSneaking(false);
         if (b.mob.isSprinting()) b.mob.setSprinting(false);
     }
 
@@ -60,6 +64,7 @@ public final class HuntTask extends Task {
         Zombie mob = b.mob;
 
         if (sub != null) {
+            b.setSneaking(false);
             Status s = sub.run();
             if (s == Status.RUNNING) return Status.RUNNING;
             sub.stop();
@@ -81,13 +86,25 @@ public final class HuntTask extends Task {
         }
         b.setIntent(t instanceof Creeper ? Intent.HUNT_CREEPER : Intent.CHASE);
 
+        // Lautlos anschleichen, solange der Spieler nicht hinsieht
+        boolean sneak = b.has(Skill.SILENT) && t instanceof Player sp0 && dist > 4.5 && !Combat.lookingAt(sp0, mob, 0.6);
+        b.setSneaking(sneak);
+
         // Ziel nicht mehr wahrgenommen: letzte Position / Faehrte
         if (!b.targetFresh(40)) {
+            b.undermine.stop();
             return track();
         }
         lostTicks = 0;
 
-        if (t instanceof Player p && shouldStalk(p, dist)) {
+        // Wenig Leben / isst gerade: Blut wittern, alle greifen sofort an
+        boolean weak = b.targetWeak();
+        if (weak && see && t instanceof ServerPlayer wp) {
+            Learning.bloodScent(wp);
+            HordeManager.alert(b, t);
+        }
+
+        if (!weak && t instanceof Player p && shouldStalk(p, dist)) {
             stalk(p, dist);
             return Status.RUNNING;
         }
@@ -95,6 +112,9 @@ public final class HuntTask extends Task {
 
         b.combat.update(t, dist, see);
         if (b.isClinging() && dist < 3.2) b.clingFor(10);
+
+        // Schon dabei, den Turm einzureissen: weitermachen
+        if (b.undermine.isBusy() && b.undermine.tick(t)) return Status.RUNNING;
 
         Vec3 flank = flankOffset(t, dist);
         Vec3 dodge = b.combat.dodgeTarget(t, dist);
@@ -105,9 +125,12 @@ public final class HuntTask extends Task {
             return Status.RUNNING;
         }
         if (b.combat.directApproach(t, dist, see, flank)) {
-            b.setIntent(Intent.ATTACK);
+            b.setIntent(b.combat.isBreakingShield() ? Intent.BREAK_SHIELD : Intent.ATTACK);
             return Status.RUNNING;
         }
+
+        // Steht das Ziel auf einer schmalen Saeule? Block unter den Fuessen wegschlagen
+        if (b.undermine.tick(t)) return Status.RUNNING;
 
         boolean unreachable = b.nav.isUnreachable();
         if (b.combat.ranged(t, dist, see, unreachable)) {
@@ -136,6 +159,7 @@ public final class HuntTask extends Task {
         }
         Navigator.Status st = b.nav.tick();
         describeMove(t);
+        if (b.isSneaking() && b.intent() == Intent.CHASE) b.setIntent(Intent.SNEAK);
         if (st == Navigator.Status.ARRIVED && dist > 2.5) b.nav.stop();
         return Status.RUNNING;
     }
@@ -184,6 +208,7 @@ public final class HuntTask extends Task {
 
     /** Gegen starke Spieler nicht allein angreifen, sondern auf Verstaerkung warten. */
     private boolean shouldStalk(Player p, double dist) {
+        if (b.targetWeak()) return false;
         if (!b.has(Skill.FLANK) || stalkTicks > 400 || dist > 22 || dist < 3.0) return false;
         Zombie mob = b.mob;
         double threat = p.getArmorValue() + Gear.weaponDamage(p.getMainHandItem()) * 1.5 + (p.getHealth() > 14 ? 3 : 0);

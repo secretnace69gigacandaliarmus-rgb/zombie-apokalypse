@@ -6,6 +6,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import de.nacedev.zombieapokalypse.Config;
+import de.nacedev.zombieapokalypse.ZombieApokalypse;
 import de.nacedev.zombieapokalypse.ai.Role;
 import de.nacedev.zombieapokalypse.ai.Skill;
 import de.nacedev.zombieapokalypse.ai.ZombieBrain;
@@ -16,6 +17,7 @@ import de.nacedev.zombieapokalypse.world.ApocalypseSpawner;
 import de.nacedev.zombieapokalypse.world.Evolution;
 import de.nacedev.zombieapokalypse.world.HordeManager;
 import de.nacedev.zombieapokalypse.world.PlayerProfile;
+import de.nacedev.zombieapokalypse.world.TimerBar;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -42,7 +44,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * /apokalypse [status|lernen|stufe|horde|zombie|hordennacht|debug|zuruecksetzen]
+ * /apokalypse [status|lernen|timer|hordentimer|stufe|horde|zombie|hordennacht|debug|zuruecksetzen]
  */
 public final class ApocalypseCommand {
     private ApocalypseCommand() {}
@@ -65,6 +67,16 @@ public final class ApocalypseCommand {
                                 .suggests((c, b) -> SharedSuggestionProvider.suggest(Arrays.stream(Role.values()).map(r -> r.name().toLowerCase(Locale.ROOT)), b))
                                 .executes(c -> spawnRole(c, StringArgumentType.getString(c, "rolle")))))
                 .then(Commands.literal("hordennacht").requires(s -> s.hasPermission(2)).executes(ApocalypseCommand::hordeNight))
+                .then(Commands.literal("timer")
+                        .executes(ApocalypseCommand::timerInfo)
+                        .then(Commands.literal("an").requires(s -> s.hasPermission(2)).executes(c -> timerShow(c, true)))
+                        .then(Commands.literal("aus").requires(s -> s.hasPermission(2)).executes(c -> timerShow(c, false)))
+                        .then(Commands.argument("minuten", IntegerArgumentType.integer(1, 600)).requires(s -> s.hasPermission(2))
+                                .executes(c -> setTimer(c, IntegerArgumentType.getInteger(c, "minuten")))))
+                .then(Commands.literal("hordentimer")
+                        .executes(ApocalypseCommand::hordeTimerInfo)
+                        .then(Commands.argument("tage", IntegerArgumentType.integer(1, 100)).requires(s -> s.hasPermission(2))
+                                .executes(c -> setHordeTimer(c, IntegerArgumentType.getInteger(c, "tage")))))
                 .then(Commands.literal("debug").requires(s -> s.hasPermission(2))
                         .then(Commands.argument("an", BoolArgumentType.bool())
                                 .executes(c -> debug(c, BoolArgumentType.getBool(c, "an")))))
@@ -77,9 +89,15 @@ public final class ApocalypseCommand {
         int lvl = Evolution.level();
         src.sendSuccess(() -> Component.translatable("commands.zombieapokalypse.status.level", lvl, Config.MAX_LEVEL.get()).withStyle(ChatFormatting.RED), false);
         double next = data.minutesToNext();
-        if (next > 0) {
-            int mins = (int) Math.ceil(next / Math.max(0.01, Config.EVOLUTION_SPEED.get()));
-            src.sendSuccess(() -> Component.translatable("commands.zombieapokalypse.status.next", mins).withStyle(ChatFormatting.GRAY), false);
+        if (next > 0 && Config.EVOLUTION_SPEED.get() > 0) {
+            String time = TimerBar.formatMinutes(next / Config.EVOLUTION_SPEED.get());
+            src.sendSuccess(() -> Component.translatable("commands.zombieapokalypse.status.next", time, ApocalypseData.minutesPerLevel()).withStyle(ChatFormatting.GRAY), false);
+        }
+        if (Config.HORDE_NIGHTS.get()) {
+            int days = ApocalypseSpawner.daysUntilHordeNight(src.getServer());
+            src.sendSuccess(() -> days <= 0
+                    ? Component.translatable("commands.zombieapokalypse.status.hordetonight").withStyle(ChatFormatting.GRAY)
+                    : Component.translatable("commands.zombieapokalypse.status.hordenext", days).withStyle(ChatFormatting.GRAY), false);
         }
         List<Skill> skills = Evolution.skillsBetween(0, lvl);
         src.sendSuccess(() -> Component.translatable("commands.zombieapokalypse.status.skills", Evolution.skillList(skills)).withStyle(ChatFormatting.GRAY), false);
@@ -235,6 +253,78 @@ public final class ApocalypseCommand {
         ApocalypseSpawner.forceHordeNight(ctx.getSource().getServer());
         ctx.getSource().sendSuccess(() -> Component.translatable("commands.zombieapokalypse.hordenight"), true);
         return 1;
+    }
+
+    // ------------------------------------------------------------------ Timer
+
+    private static int timerInfo(CommandContext<CommandSourceStack> ctx) {
+        CommandSourceStack src = ctx.getSource();
+        ApocalypseData data = ApocalypseData.get(src.getServer());
+        int per = ApocalypseData.minutesPerLevel();
+        src.sendSuccess(() -> Component.translatable("commands.zombieapokalypse.timer.info", per).withStyle(ChatFormatting.GREEN), false);
+        double next = data.minutesToNext();
+        if (next > 0 && Config.EVOLUTION_SPEED.get() > 0) {
+            String time = TimerBar.formatMinutes(next / Config.EVOLUTION_SPEED.get());
+            src.sendSuccess(() -> Component.translatable("commands.zombieapokalypse.timer.next", Evolution.level() + 1, time).withStyle(ChatFormatting.GRAY), false);
+        }
+        src.sendSuccess(() -> Component.translatable("commands.zombieapokalypse.timer.help").withStyle(ChatFormatting.DARK_GRAY), false);
+        return per;
+    }
+
+    private static int setTimer(CommandContext<CommandSourceStack> ctx, int minutes) {
+        if (!saveConfig(() -> Config.MINUTES_PER_LEVEL.set(minutes), () -> Config.MINUTES_PER_LEVEL.save())) {
+            ctx.getSource().sendFailure(Component.translatable("commands.zombieapokalypse.config.failed"));
+            return 0;
+        }
+        Evolution.tick(ctx.getSource().getServer());
+        int lvl = ApocalypseData.get(ctx.getSource().getServer()).level();
+        ctx.getSource().sendSuccess(() -> Component.translatable("commands.zombieapokalypse.timer.set", minutes, lvl).withStyle(ChatFormatting.GREEN), true);
+        return minutes;
+    }
+
+    private static int timerShow(CommandContext<CommandSourceStack> ctx, boolean show) {
+        if (!saveConfig(() -> Config.SHOW_TIMER.set(show), () -> Config.SHOW_TIMER.save())) {
+            ctx.getSource().sendFailure(Component.translatable("commands.zombieapokalypse.config.failed"));
+            return 0;
+        }
+        if (!show) TimerBar.clear();
+        else TimerBar.tick(ctx.getSource().getServer());
+        ctx.getSource().sendSuccess(() -> Component.translatable(show ? "commands.zombieapokalypse.timer.shown" : "commands.zombieapokalypse.timer.hidden"), true);
+        return 1;
+    }
+
+    private static int hordeTimerInfo(CommandContext<CommandSourceStack> ctx) {
+        CommandSourceStack src = ctx.getSource();
+        int interval = Config.HORDE_NIGHT_INTERVAL.get();
+        int days = ApocalypseSpawner.daysUntilHordeNight(src.getServer());
+        src.sendSuccess(() -> Component.translatable("commands.zombieapokalypse.hordetimer.info", interval, Math.max(0, days)).withStyle(ChatFormatting.GOLD), false);
+        return interval;
+    }
+
+    private static int setHordeTimer(CommandContext<CommandSourceStack> ctx, int days) {
+        if (!saveConfig(() -> Config.HORDE_NIGHT_INTERVAL.set(days), () -> Config.HORDE_NIGHT_INTERVAL.save())) {
+            ctx.getSource().sendFailure(Component.translatable("commands.zombieapokalypse.config.failed"));
+            return 0;
+        }
+        int next = ApocalypseSpawner.daysUntilHordeNight(ctx.getSource().getServer());
+        ctx.getSource().sendSuccess(() -> Component.translatable("commands.zombieapokalypse.hordetimer.set", days, Math.max(0, next)).withStyle(ChatFormatting.GOLD), true);
+        return days;
+    }
+
+    /** Aendert einen Wert in config/zombieapokalypse-common.toml und speichert die Datei. */
+    private static boolean saveConfig(Runnable set, Runnable save) {
+        try {
+            set.run();
+        } catch (Throwable t) {
+            ZombieApokalypse.LOGGER.warn("Einstellung konnte nicht geaendert werden", t);
+            return false;
+        }
+        try {
+            save.run();
+        } catch (Throwable t) {
+            ZombieApokalypse.LOGGER.warn("Einstellung geaendert, aber nicht gespeichert", t);
+        }
+        return true;
     }
 
     private static int debug(CommandContext<CommandSourceStack> ctx, boolean on) {

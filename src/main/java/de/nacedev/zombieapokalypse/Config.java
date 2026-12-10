@@ -13,6 +13,8 @@ public final class Config {
     // Entwicklung & Lernen
     public static final ForgeConfigSpec.IntValue START_LEVEL;
     public static final ForgeConfigSpec.IntValue MAX_LEVEL;
+    public static final ForgeConfigSpec.IntValue MINUTES_PER_LEVEL;
+    public static final ForgeConfigSpec.BooleanValue SHOW_TIMER;
     public static final ForgeConfigSpec.DoubleValue EVOLUTION_SPEED;
     public static final ForgeConfigSpec.BooleanValue LEARNING;
     public static final ForgeConfigSpec.DoubleValue LEARNING_SPEED;
@@ -35,6 +37,16 @@ public final class Config {
     public static final ForgeConfigSpec.BooleanValue LOOT_CHESTS;
     public static final ForgeConfigSpec.BooleanValue BREAK_LIGHTS;
     public static final ForgeConfigSpec.BooleanValue PLACE_WORKSTATIONS;
+    public static final ForgeConfigSpec.BooleanValue SHIELD_BREAKER;
+    public static final ForgeConfigSpec.BooleanValue UNDERMINE;
+    public static final ForgeConfigSpec.BooleanValue PRESS_BUTTONS;
+    public static final ForgeConfigSpec.BooleanValue STRAFE;
+    public static final ForgeConfigSpec.BooleanValue SILENT;
+    public static final ForgeConfigSpec.BooleanValue EXPLOIT_WEAKNESS;
+    public static final ForgeConfigSpec.BooleanValue AVOID_KILLZONES;
+    public static final ForgeConfigSpec.BooleanValue PEARL_TRACKING;
+    public static final ForgeConfigSpec.BooleanValue HOME_SIEGE;
+    public static final ForgeConfigSpec.BooleanValue ARMS_RACE;
     public static final ForgeConfigSpec.DoubleValue SPEED_MULTIPLIER;
     public static final ForgeConfigSpec.DoubleValue DIG_SPEED_MULTIPLIER;
     public static final ForgeConfigSpec.IntValue MAX_BREAK_SECONDS;
@@ -61,14 +73,22 @@ public final class Config {
 
         b.comment("Entwicklung: Je mehr Zeit vergeht, desto schlauer werden die Zombies (Stufe 1-10).",
                 "Stufe 3: graben, klettern, Saeulen/Bruecken bauen, Werkzeug craften",
-                "Stufe 4: Eisen schmelzen, Schilde | Stufe 5: TNT, Truhen pluendern, Boegen, Creeper jagen",
-                "Stufe 6: Nether-Portale benutzen, Wassereimer-Trick, Flanken | Stufe 7: Diamanten, eigene Portale bauen",
-                "Stufe 8+: Enderperlen, Abfangen").push("evolution");
+                "Stufe 4: Eisen schmelzen, Schilde, Schwaechen ausnutzen",
+                "Stufe 5: TNT, Truhen pluendern, Boegen, Creeper jagen, Aexte gegen Schilde, Tuerme einreissen, Wettruesten",
+                "Stufe 6: Nether-Portale benutzen, Wassereimer-Trick, Flanken, Knoepfe/Hebel druecken, PvP-Ausweichen",
+                "Stufe 7: Diamanten, eigene Portale bauen, lautlos anschleichen, Engpaesse meiden, Enderperlen verfolgen",
+                "Stufe 8+: Enderperlen werfen, Weg abschneiden, deine Basis belagern").push("evolution");
         START_LEVEL = b.comment("Mit welcher Intelligenz-Stufe die Zombies starten")
                 .defineInRange("startLevel", 3, 1, 10);
         MAX_LEVEL = b.comment("Hoechste Stufe, die die Zombies erreichen koennen")
                 .defineInRange("maxLevel", 10, 1, 10);
-        EVOLUTION_SPEED = b.comment("Wie schnell die Zombies schlauer werden (1 = etwa eine Stufe pro Minecraft-Tag am Anfang)")
+        MINUTES_PER_LEVEL = b.comment("Timer: Alle wie viele Minuten Spielzeit die Zombies eine Stufe schlauer werden.",
+                        "Im Spiel aenderbar mit /apokalypse timer <minuten>")
+                .defineInRange("minutesPerLevel", 30, 1, 600);
+        SHOW_TIMER = b.comment("Timer oben am Bildschirm anzeigen (Leiste mit Countdown bis zur naechsten Stufe).",
+                        "Im Spiel: /apokalypse timer an | aus")
+                .define("showTimer", true);
+        EVOLUTION_SPEED = b.comment("Zusaetzlicher Faktor fuer den Timer (1 = normal, 2 = doppelt so schnell, 0 = Timer angehalten)")
                 .defineInRange("evolutionSpeed", 1.0, 0.0, 20.0);
         LEARNING = b.comment("Zombies passen sich deiner Spielweise an (Bogen, Verstecken unter der Erde, Tuerme, Basen, Weglaufen ...)")
                 .define("learning", true);
@@ -95,6 +115,16 @@ public final class Config {
         LOOT_CHESTS = b.comment("Truhen pluendern, um sich auszuruesten").define("lootChests", true);
         BREAK_LIGHTS = b.comment("Fackeln/Laternen zerstoeren, damit es dunkel wird").define("breakLights", true);
         PLACE_WORKSTATIONS = b.comment("Werkbank und Ofen kurz aufstellen (sonst unsichtbar craften)").define("placeWorkstations", true);
+        SHIELD_BREAKER = b.comment("Mit Aexten deinen Schild ausschalten, wenn du blockst").define("shieldBreaker", true);
+        UNDERMINE = b.comment("Dir den Block unter den Fuessen wegschlagen (Tuerme und Saeulen einreissen)").define("undermine", true);
+        PRESS_BUTTONS = b.comment("Knoepfe und Hebel druecken, um Eisentueren zu oeffnen").define("pressButtons", true);
+        STRAFE = b.comment("Im Nahkampf seitlich ausweichen und Abstand halten wie ein PvP-Spieler").define("pvpStrafe", true);
+        SILENT = b.comment("Lautlos anschleichen, solange du nicht hinsiehst").define("silentStalking", true);
+        EXPLOIT_WEAKNESS = b.comment("Wenig Leben oder beim Essen: Die Zombies wittern Blut und greifen sofort an").define("exploitWeakness", true);
+        AVOID_KILLZONES = b.comment("Stellen meiden, an denen du viele Zombies getoetet hast (Engpaesse, Fallen)").define("avoidKillzones", true);
+        PEARL_TRACKING = b.comment("Sehen, wo deine Enderperle landet, und dir dorthin folgen").define("pearlTracking", true);
+        HOME_SIEGE = b.comment("Sich merken, wo du wohnst, und deine Basis belagern").define("siegeHome", true);
+        ARMS_RACE = b.comment("Wettruesten: Traegst du starke Ruestung, holen sie sich frueher Diamanten").define("armsRace", true);
         SPEED_MULTIPLIER = b.comment("Laufgeschwindigkeit beim Jagen (1 = etwa so schnell wie ein Spieler auf hoher Stufe)")
                 .defineInRange("speedMultiplier", 1.0, 0.3, 3.0);
         DIG_SPEED_MULTIPLIER = b.comment("Abbaugeschwindigkeit im Vergleich zu einem Spieler mit dem gleichen Werkzeug")

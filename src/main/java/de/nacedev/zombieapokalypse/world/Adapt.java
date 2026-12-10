@@ -23,7 +23,9 @@ public enum Adapt {
     /** Du fliehst in den Nether -> Obsidian und Feuerzeuge sammeln. */
     NETHER,
     /** Du fliehst ins Wasser -> Bruecken bauen, schneller schwimmen. */
-    WATER;
+    WATER,
+    /** Du blockst mit dem Schild -> Aexte, die deinen Schild ausschalten. */
+    SHIELD;
 
     public String key() {
         return "adapt.zombieapokalypse." + name().toLowerCase(Locale.ROOT);

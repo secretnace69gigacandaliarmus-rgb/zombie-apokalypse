@@ -105,7 +105,7 @@ public final class EconomyPlanner {
 
     public static List<Wish> wishes(ZombieBrain b) {
         List<Wish> out = new ArrayList<>();
-        int mat = b.has(Skill.DIAMONDS) ? 4 : (b.has(Skill.SMELT) ? 3 : 2);
+        int mat = b.has(Skill.DIAMONDS) || b.armsRace() ? 4 : (b.has(Skill.SMELT) ? 3 : 2);
         int weapon = Gear.bestTier(b, Gear.Slot.WEAPON);
         int pick = Gear.bestTier(b, Gear.Slot.PICKAXE);
 
@@ -131,6 +131,13 @@ public final class EconomyPlanner {
         }
 
         Item shield = b.has(Skill.SHIELD) && Gear.bestTier(b, Gear.Slot.SHIELD) == 0 ? Items.SHIELD : null;
+
+        // Axt gegen Spieler, die mit dem Schild blocken
+        Item axe = null;
+        if (b.has(Skill.SHIELD_BREAKER) && !Gear.hasAxe(b)
+                && (b.adapt(Adapt.SHIELD) > 0.2 || b.role == Role.GUARD || b.level() >= 8)) {
+            axe = mat >= 4 && Gear.bestTier(b, Gear.Slot.PICKAXE) >= 3 ? Items.DIAMOND_AXE : (mat >= 3 ? Items.IRON_AXE : Items.STONE_AXE);
+        }
 
         int tntTarget = 0;
         if (b.has(Skill.TNT)) {
@@ -192,6 +199,7 @@ public final class EconomyPlanner {
                 addW(out, shield, 1);
             }
         }
+        if (axe != null) addW(out, axe, 1);
         if (tntTarget > 0 && role != Role.DEMOLISHER) addW(out, Items.TNT, tntTarget);
         if (wantFlint) addW(out, Items.FLINT_AND_STEEL, 1);
         if (wantBucket) addW(out, Items.WATER_BUCKET, 1);
@@ -270,7 +278,7 @@ public final class EconomyPlanner {
             return new Gather(Res.IRON, missing);
         }
         if (item == Items.DIAMOND) {
-            if (!b.has(Skill.DIAMONDS)) return null;
+            if (!b.has(Skill.DIAMONDS) && !b.armsRace()) return null;
             if (Gear.bestTier(b, Gear.Slot.PICKAXE) < 3) return orNull(resolve(b, Items.IRON_PICKAXE, 1, depth + 1));
             return new Gather(Res.DIAMOND, missing);
         }
@@ -292,7 +300,7 @@ public final class EconomyPlanner {
         }
 
         ZombieRecipes.Recipe r = ZombieRecipes.forResult(item);
-        if (r == null || !b.has(r.skill())) return null;
+        if (r == null || !(b.has(r.skill()) || (r.skill() == Skill.DIAMONDS && b.armsRace()))) return null;
         int crafts = (missing + r.resultCount() - 1) / r.resultCount();
         for (ZombieRecipes.Input in : r.inputs()) {
             int need = in.count() * crafts - inv.count(in.test());

@@ -80,7 +80,7 @@ public final class HordeManager {
         long now = from.now();
         if (now - from.lastAlertTick < 60) return;
         from.lastAlertTick = now;
-        double r = 16 + 2.5 * from.level();
+        double r = (16 + 2.5 * from.level()) * (from.targetWeak() ? 1.6 : 1.0);
         for (ZombieBrain o : SmartZombies.brainsIn(from.level, from.mob.getBoundingBox().inflate(r, r * 0.6, r))) {
             if (o != from) o.offerTarget(target, target.blockPosition(), now - 10);
         }

@@ -1,5 +1,6 @@
 package de.nacedev.zombieapokalypse.ai.nav;
 
+import de.nacedev.zombieapokalypse.world.DangerMemory;
 import de.nacedev.zombieapokalypse.Config;
 import de.nacedev.zombieapokalypse.ai.Skill;
 import de.nacedev.zombieapokalypse.ai.ZombieBrain;
@@ -199,6 +200,12 @@ public final class Navigator {
             repathTimer = 8 + (int) Math.min(20, dist / 3) + mob.getRandom().nextInt(5);
             Path p = goalEntity != null ? nav.createPath(goalEntity, 0) : nav.createPath(target, kind == KIND_STAND ? range : 1);
             boolean ok = p != null && (p.canReach() || endsNear(p, target));
+            // Todeszonen (viele tote Zombies / Fallen) umgehen: lieber selbst einen Weg suchen, notfalls graben
+            if (ok && tactical && b.has(Skill.AVOID_KILLZONES) && b.now() >= tacticalRetryAt && crossesDanger(p)) {
+                nav.stop();
+                useTactical = true;
+                return Status.WAITING;
+            }
             if (p != null) nav.moveTo(p, speed);
             if (ok) {
                 vanillaFails = 0;
@@ -223,6 +230,15 @@ public final class Navigator {
         }
         if (unreachable && !tactical) return Status.NO_PATH;
         return Status.MOVING;
+    }
+
+    private boolean crossesDanger(Path p) {
+        int end = p.getNodeCount() - 3;
+        for (int i = p.getNextNodeIndex(); i < end; i++) {
+            Node n = p.getNode(i);
+            if (DangerMemory.cost(b.level, n.x, n.y, n.z) > 0) return true;
+        }
+        return false;
     }
 
     private boolean endsNear(Path p, BlockPos target) {

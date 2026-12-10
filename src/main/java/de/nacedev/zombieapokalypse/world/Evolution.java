@@ -49,8 +49,9 @@ public final class Evolution {
         int t = server.getTickCount();
         if (t % 20 != 0) return;
         ApocalypseData data = ApocalypseData.get(server);
-        if (t % 1200 == 0 && !server.getPlayerList().getPlayers().isEmpty()) {
-            data.points += Config.EVOLUTION_SPEED.get();
+        // Der Timer laeuft sekundengenau, solange jemand online ist
+        if (!server.getPlayerList().getPlayers().isEmpty() && data.levelOverride <= 0) {
+            data.points += Config.EVOLUTION_SPEED.get() / 60.0;
             data.setDirty();
         }
         if (t % 6000 == 0) data.decayProfiles(0.93);
@@ -64,6 +65,7 @@ public final class Evolution {
                 data.setDirty();
             }
         }
+        TimerBar.tick(server);
     }
 
     /** Neue Faehigkeiten zwischen zwei Stufen. */

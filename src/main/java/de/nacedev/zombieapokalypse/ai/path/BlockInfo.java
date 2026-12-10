@@ -11,6 +11,7 @@ import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CactusBlock;
 import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.MagmaBlock;
 import net.minecraft.world.level.block.PointedDripstoneBlock;
@@ -41,6 +42,7 @@ public final class BlockInfo {
     public static final int SOLID = 1 << 10;   // voller Block (zum Klettern)
     public static final int TALL = 1 << 11;    // Zaun, Mauer (1,5 hoch)
     public static final int SLOW = 1 << 12;    // Spinnennetz
+    public static final int METAL_DOOR = 1 << 13; // Eisentuer (Knopf/Hebel noetig)
 
     private static final int UNKNOWN = Integer.MIN_VALUE;
     private static final Reference2IntOpenHashMap<BlockState> CACHE = new Reference2IntOpenHashMap<>();
@@ -97,6 +99,7 @@ public final class BlockInfo {
             }
             if (!lava && s.canBeReplaced()) f |= REPLACEABLE;
             if (s.is(BlockTags.WOODEN_DOORS) || s.is(BlockTags.FENCE_GATES)) f |= OPENABLE;
+            else if (b instanceof DoorBlock) f |= METAL_DOOR;
             if (s.is(BlockTags.CLIMBABLE)) f |= CLIMBABLE;
             if (b instanceof FallingBlock) f |= FALLING;
             if (s.is(ModTags.ZOMBIE_PROOF) || s.getDestroySpeed(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) < 0) f |= PROOF;

@@ -231,16 +231,27 @@ public final class Gear {
         return true;
     }
 
+    /** Schaden pro Zeit, wie ein Spieler rechnen wuerde (Schwert schlaegt schneller als die Axt). */
+    public static double weaponValue(ItemStack s) {
+        if (s.isEmpty()) return 0;
+        double v = weaponDamage(s) * Math.min(1.0, attackSpeed(s) / 1.6);
+        return isWeapon(s) ? v + 0.5 : v;
+    }
+
+    public static boolean hasAxe(ZombieBrain b) {
+        return b.mob.getMainHandItem().getItem() instanceof AxeItem || b.inv.indexOf(s -> s.getItem() instanceof AxeItem) >= 0;
+    }
+
     /** Beste Waffe in die Hand (Schwert/Axt, sonst das schaedlichste Werkzeug). */
     public static void holdWeapon(ZombieBrain b) {
         Zombie mob = b.mob;
         ItemStack cur = mob.getMainHandItem();
-        double best = isWeapon(cur) ? weaponDamage(cur) + 0.5 : weaponDamage(cur);
+        double best = weaponValue(cur);
         int bestIdx = -1;
         for (int i = 0; i < ZombieInventory.SIZE; i++) {
             ItemStack s = b.inv.items.get(i);
             if (s.isEmpty() || !(s.getItem() instanceof TieredItem || isWeapon(s))) continue;
-            double d = weaponDamage(s) + (isWeapon(s) ? 0.5 : 0);
+            double d = weaponValue(s);
             if (d > best + 0.01) {
                 best = d;
                 bestIdx = i;

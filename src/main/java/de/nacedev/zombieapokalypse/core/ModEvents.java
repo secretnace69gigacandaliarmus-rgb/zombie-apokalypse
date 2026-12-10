@@ -16,6 +16,11 @@ import de.nacedev.zombieapokalypse.world.Learning;
 import de.nacedev.zombieapokalypse.world.NoiseTracker;
 import de.nacedev.zombieapokalypse.world.OreMemory;
 import de.nacedev.zombieapokalypse.world.PortalMemory;
+import de.nacedev.zombieapokalypse.world.TimerBar;
+import de.nacedev.zombieapokalypse.ai.Skill;
+import de.nacedev.zombieapokalypse.ai.Switches;
+import net.minecraft.world.entity.projectile.ThrownEnderpearl;
+import net.minecraftforge.event.entity.ProjectileImpactEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -189,6 +194,21 @@ public final class ModEvents {
         });
     }
 
+    /** Schlaue Zombies schauen deiner Enderperle hinterher und wissen, wo du landest. */
+    @SubscribeEvent
+    public static void onImpact(ProjectileImpactEvent event) {
+        Safe.run("impact", () -> {
+            if (!(event.getProjectile() instanceof ThrownEnderpearl pearl) || pearl.level().isClientSide) return;
+            if (!(pearl.getOwner() instanceof ServerPlayer sp) || sp.level() != pearl.level()) return;
+            long now = sp.level().getGameTime();
+            if (!NoiseTracker.isHunted(sp.getUUID(), now)) return;
+            BlockPos land = BlockPos.containing(event.getRayTraceResult().getLocation());
+            for (ZombieBrain b : SmartZombies.brainsIn(sp.serverLevel(), sp.getBoundingBox().inflate(64, 32, 64))) {
+                if (b.isHunting(sp) && b.has(Skill.PEARL_TRACKING)) b.offerTarget(sp, land, now);
+            }
+        });
+    }
+
     @SubscribeEvent
     public static void onUseBlock(PlayerInteractEvent.RightClickBlock event) {
         Safe.run("useBlock", () -> {
@@ -223,6 +243,7 @@ public final class ModEvents {
         Safe.run("logout", () -> {
             Player p = event.getEntity();
             NoiseTracker.forget(p.getUUID());
+            if (p instanceof ServerPlayer sp) TimerBar.remove(sp);
         });
     }
 
@@ -262,6 +283,9 @@ public final class ModEvents {
 
     @SubscribeEvent
     public static void onServerStopped(ServerStoppedEvent event) {
+        TimerBar.clear();
+        Learning.clear();
+        Switches.clear();
         PathScheduler.clear();
         OreMemory.clear();
         HordeManager.clearAll();

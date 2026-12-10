@@ -46,15 +46,33 @@ jobs:
           echo "==== GAMETEST-ZUSAMMENFASSUNG ===="
           grep -E "ZombieTest|GAME TESTS|required tests|tests passed|failed|Failed|FAILED|Exception|Zombie Apokalypse|Zombie-KI|Wegsuche" gametest.log | tail -n 200 || true
 
-      - name: Release mit fertiger JAR erstellen
-        if: steps.build.outcome == 'success'
+      - name: Version lesen
+        id: ver
+        run: echo "version=$(grep '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '\r')" >> "$GITHUB_OUTPUT"
+
+      - name: Alte Release dieser Version ersetzen
+        if: steps.build.outcome == 'success' && steps.gametest.outcome == 'success' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete "v${{ steps.ver.outputs.version }}" --cleanup-tag --yes -R "${{ github.repository }}" || true
+
+      - name: Release mit fertiger Forge-JAR erstellen
+        if: steps.build.outcome == 'success' && steps.gametest.outcome == 'success' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: zombie-apokalypse-build-${{ github.run_number }}
-          name: Zombie Apokalypse (Build ${{ github.run_number }})
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: Zombie-Apokalypse ${{ steps.ver.outputs.version }} (Forge 1.20.1)
           body: |
-            Fertige Mod fuer Minecraft 1.20.1 mit Forge 47.x.
-            Einfach die .jar herunterladen und in den mods-Ordner legen.
-            Automatische Zombie-Tests: ${{ steps.gametest.outcome }}
+            **Fertige Mod für Minecraft 1.20.1 mit Forge (47.x).**
+
+            Installation: Die `.jar` unten bei *Assets* herunterladen und in den `mods`-Ordner legen. Mehr braucht es nicht.
+
+            - Die Zombies werden alle 30 Minuten Spielzeit eine Stufe schlauer (Timer oben am Bildschirm).
+            - Timer ändern: `/apokalypse timer <minuten>` · Anzeige: `/apokalypse timer an` / `aus`
+            - Hordennacht-Abstand: `/apokalypse hordentimer <tage>`
+            - Übersicht: `/apokalypse status`
+
+            Automatische Zombie-Tests in einer echten Minecraft-Welt: bestanden.
+            Build ${{ github.run_number }} · Commit ${{ github.sha }}
           files: build/libs/*.jar
           make_latest: true

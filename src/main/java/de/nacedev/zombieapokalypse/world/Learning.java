@@ -1,6 +1,7 @@
 package de.nacedev.zombieapokalypse.world;
 
 import de.nacedev.zombieapokalypse.Config;
+import de.nacedev.zombieapokalypse.ai.Skill;
 import de.nacedev.zombieapokalypse.ai.ZombieBrain;
 import de.nacedev.zombieapokalypse.core.SmartZombies;
 import de.nacedev.zombieapokalypse.util.Msg;
@@ -21,13 +22,32 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * Wertet aus, wie ein Spieler spielt, und fuettert damit das Lernsystem.
  */
 public final class Learning {
     private Learning() {}
+
+    /** Wo in letzter Zeit Zombies durch Spieler gestorben sind (fuer Engpaesse/Todeszonen). */
+    private record Death(ResourceKey<Level> dim, BlockPos pos, long tick) {}
+
+    private static final ArrayDeque<Death> DEATHS = new ArrayDeque<>();
+    private static final Map<UUID, Long> KILLZONE_MSG = new HashMap<>();
+    private static final Map<UUID, Long> BLOOD_MSG = new HashMap<>();
+
+    public static void clear() {
+        DEATHS.clear();
+        KILLZONE_MSG.clear();
+        BLOOD_MSG.clear();
+    }
 
     private static PlayerProfile profile(ServerPlayer p) {
         return ApocalypseData.get(p.server).profile(p.getUUID());
@@ -56,6 +76,7 @@ public final class Learning {
             else if (src.is(DamageTypeTags.IS_EXPLOSION)) prof.add(Adapt.BASE, 0.6);
             else if (src.is(DamageTypeTags.IS_FIRE)) prof.add(Adapt.TRAPS, 0.6);
             else prof.add(Adapt.MELEE, 0.6);
+            killzone(level, b.mob.blockPosition(), p, prof);
             check(p, prof);
             return;
         }
@@ -123,8 +144,28 @@ public final class Learning {
                 }
             }
         }
-        if (walls >= 7 && !level.canSeeSky(pos.above())) prof.add(Adapt.BASE, 1.0);
+        boolean enclosed = walls >= 7 && !level.canSeeSky(pos.above());
+        if (enclosed) prof.add(Adapt.BASE, 1.0);
         else if (walls >= 6) prof.add(Adapt.BASE, 0.4);
+
+        int lvl = Evolution.level();
+        // Wettruesten: die Zombies sehen, wie gut du ausgeruestet bist
+        prof.armor = prof.armor * 0.7 + p.getArmorValue() * 0.3;
+        if (!prof.armsRaceAnnounced && prof.armor >= 12 && Skill.ARMS_RACE.unlockedGlobally(lvl)) {
+            prof.armsRaceAnnounced = true;
+            Msg.lore(p, Component.translatable("msg.zombieapokalypse.arms_race").withStyle(ChatFormatting.GOLD));
+        }
+        // Dein Zuhause: Bett/Spawnpunkt in der Naehe oder eine geschlossene Basis
+        if (Skill.HOME_SIEGE.unlockedGlobally(lvl)) {
+            BlockPos home = null;
+            BlockPos spawn = p.getRespawnPosition();
+            if (spawn != null && level.dimension().equals(p.getRespawnDimension()) && spawn.distSqr(pos) < 24 * 24) home = spawn;
+            else if (enclosed) home = pos;
+            if (home != null && prof.setHome(home, level.dimension()) && Config.MESSAGES.get()) {
+                Msg.lore(p, Component.translatable("msg.zombieapokalypse.home_found").withStyle(ChatFormatting.DARK_RED));
+                p.playNotifySound(SoundEvents.ZOMBIE_AMBIENT, SoundSource.HOSTILE, 0.8f, 0.4f);
+            }
+        }
 
         // Wegrennen
         if (p.isSprinting()) {
@@ -177,6 +218,44 @@ public final class Learning {
         PlayerProfile prof = profile(p);
         prof.add(Adapt.RANGED, NoiseTracker.isHunted(p.getUUID(), p.level().getGameTime()) ? 0.35 : 0.1);
         check(p, prof);
+    }
+
+    /** Ein Zombie hat in deinen hochgehaltenen Schild geschlagen. */
+    public static void shieldBlocked(ServerPlayer p) {
+        PlayerProfile prof = profile(p);
+        prof.add(Adapt.SHIELD, 0.35);
+        check(p, prof);
+    }
+
+    /** Du hast wenig Leben oder isst gerade: die Zombies wittern Blut. */
+    public static void bloodScent(ServerPlayer p) {
+        if (!Config.MESSAGES.get()) return;
+        long now = p.level().getGameTime();
+        Long last = BLOOD_MSG.get(p.getUUID());
+        if (last != null && now - last < 20L * 90) return;
+        BLOOD_MSG.put(p.getUUID(), now);
+        Msg.actionBar(p, Component.translatable("msg.zombieapokalypse.blood").withStyle(ChatFormatting.DARK_RED, ChatFormatting.ITALIC));
+    }
+
+    /** Sterben an einer Stelle viele Zombies, wird sie zur Todeszone, die die anderen meiden. */
+    private static void killzone(ServerLevel level, BlockPos pos, ServerPlayer p, PlayerProfile prof) {
+        if (!Skill.AVOID_KILLZONES.unlockedGlobally(Evolution.level())) return;
+        long now = level.getGameTime();
+        while (!DEATHS.isEmpty() && now - DEATHS.peekFirst().tick() > 20L * 120) DEATHS.pollFirst();
+        int near = 0;
+        for (Death d : DEATHS) {
+            if (d.dim().equals(level.dimension()) && d.pos().distSqr(pos) <= 9) near++;
+        }
+        DEATHS.addLast(new Death(level.dimension(), pos.immutable(), now));
+        if (DEATHS.size() > 256) DEATHS.pollFirst();
+        if (near < 2) return;
+        DangerMemory.mark(level, pos, 1);
+        prof.add(Adapt.TRAPS, 0.5);
+        Long last = KILLZONE_MSG.get(p.getUUID());
+        if (Config.MESSAGES.get() && (last == null || now - last > 20L * 600)) {
+            KILLZONE_MSG.put(p.getUUID(), now);
+            Msg.lore(p, Component.translatable("msg.zombieapokalypse.killzone").withStyle(ChatFormatting.GOLD));
+        }
     }
 
     public static void enteredNether(ServerPlayer p, boolean hunted) {

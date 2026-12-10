@@ -42,6 +42,17 @@ public final class ApocalypseSpawner {
         return hordeNight;
     }
 
+    /** In wie vielen Minecraft-Tagen die naechste Hordennacht kommt (0 = heute Nacht). */
+    public static int daysUntilHordeNight(MinecraftServer server) {
+        long dayTime = server.overworld().getDayTime();
+        long day = dayTime / 24000L;
+        long tod = dayTime % 24000L;
+        int interval = Math.max(1, Config.HORDE_NIGHT_INTERVAL.get());
+        long rem = (interval - ((day + 1) % interval)) % interval;
+        if (rem == 0 && tod >= 23000) rem = interval;
+        return (int) rem;
+    }
+
     public static void forceHordeNight(MinecraftServer server) {
         forcedUntil = server.overworld().getGameTime() + 20L * 60 * 8;
     }

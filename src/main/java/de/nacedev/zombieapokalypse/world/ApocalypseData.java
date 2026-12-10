@@ -15,9 +15,7 @@ import java.util.UUID;
 public final class ApocalypseData extends SavedData {
     private static final String NAME = "zombieapokalypse";
 
-    /** Minuten (mit Spielern online), ab denen die Zombies jeweils eine Stufe aufsteigen. */
-    public static final int[] THRESHOLDS = {20, 40, 60, 90, 120, 160, 200, 250, 300};
-
+    /** Spielminuten (mit Spielern online, plus Bonus fuer Kills/Tode). Alle {@code minutesPerLevel} Punkte eine Stufe. */
     public double points;
     public int levelOverride = -1;
     public int lastAnnouncedLevel;
@@ -83,21 +81,29 @@ public final class ApocalypseData extends SavedData {
         return computeLevel(points);
     }
 
-    public static int computeLevel(double points) {
-        int lvl = Config.START_LEVEL.get();
-        for (int t : THRESHOLDS) {
-            if (points >= t) lvl++;
-        }
-        return Math.max(1, Math.min(lvl, Config.MAX_LEVEL.get()));
+    public static int minutesPerLevel() {
+        return Math.max(1, Config.MINUTES_PER_LEVEL.get());
     }
 
-    /** Minuten bis zur naechsten Stufe oder -1. */
+    public static int computeLevel(double points) {
+        long steps = (long) Math.floor(Math.max(0.0, points) / minutesPerLevel());
+        long lvl = Config.START_LEVEL.get() + Math.min(steps, 20L);
+        return (int) Math.max(1, Math.min(lvl, Config.MAX_LEVEL.get()));
+    }
+
+    /** Punkte (Minuten) bis zur naechsten Stufe oder -1. */
     public double minutesToNext() {
         if (levelOverride > 0) return -1;
         if (level() >= Config.MAX_LEVEL.get()) return -1;
-        for (int t : THRESHOLDS) {
-            if (points < t) return t - points;
-        }
-        return -1;
+        int per = minutesPerLevel();
+        double into = Math.max(0.0, points) % per;
+        return per - into;
+    }
+
+    /** 0..1: wie weit die aktuelle Stufe schon fortgeschritten ist. */
+    public double levelProgress() {
+        if (levelOverride > 0 || level() >= Config.MAX_LEVEL.get()) return 1.0;
+        int per = minutesPerLevel();
+        return (Math.max(0.0, points) % per) / per;
     }
 }

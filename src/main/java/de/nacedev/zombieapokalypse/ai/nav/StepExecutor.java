@@ -1,6 +1,8 @@
 package de.nacedev.zombieapokalypse.ai.nav;
 
 import de.nacedev.zombieapokalypse.ai.Intent;
+import de.nacedev.zombieapokalypse.ai.Skill;
+import de.nacedev.zombieapokalypse.ai.Switches;
 import de.nacedev.zombieapokalypse.ai.ZombieBrain;
 import de.nacedev.zombieapokalypse.ai.path.BlockInfo;
 import de.nacedev.zombieapokalypse.ai.path.TacticalPathfinder.MoveType;
@@ -27,6 +29,7 @@ final class StepExecutor {
     private int phase;
     private boolean placed;
     private int jumpWait;
+    private int switchWait;
 
     StepExecutor(ZombieBrain b) {
         this.b = b;
@@ -39,6 +42,7 @@ final class StepExecutor {
         phase = 0;
         placed = false;
         jumpWait = 0;
+        switchWait = 0;
     }
 
     void reset() {
@@ -90,6 +94,14 @@ final class StepExecutor {
             if ((f & BlockInfo.OPENABLE) != 0) {
                 b.openDoor(p, s);
                 continue;
+            }
+            if ((f & BlockInfo.METAL_DOOR) != 0 && b.has(Skill.PRESS_BUTTONS)) {
+                int r = metalDoor(p, s);
+                if (r == 1) continue;
+                if (r == 0) return 0;
+                if (r < -1) return -1;
+                // r == -1: kein Schalter -> wie einen normalen Block abbauen (wenn erlaubt)
+                if (!b.has(Skill.DIG)) return -1;
             }
             if (!b.breaker.inReach(p)) {
                 Vec3 c = Vec3.atBottomCenterOf(step.from);
@@ -228,6 +240,49 @@ final class StepExecutor {
                 if (to.getY() >= step.from.getY()) mob.getJumpControl().jump();
                 if (atColumn(to) && Math.abs(mob.getY() - to.getY()) < 0.8) return 1;
             }
+        }
+        return 0;
+    }
+
+    /**
+     * Eisentuer: Knopf/Hebel daneben druecken und warten, bis sie aufgeht.
+     * 1 = offen, 0 = warten, -1 = kein Schalter (abbauen), -2 = aufgeben.
+     */
+    private int metalDoor(BlockPos p, BlockState s) {
+        if (Switches.isOpen(s)) {
+            switchWait = 0;
+            return 1;
+        }
+        ServerLevel level = b.level;
+        BlockPos lower = Switches.lowerHalf(p, s);
+        if (Switches.knownNoSwitch(level, lower)) return -1;
+        // Erst an den Startpunkt vor der Tuer stellen
+        Vec3 c = Vec3.atBottomCenterOf(step.from);
+        if (hdist(c) > 0.7 && switchWait == 0 && ticks < 40) {
+            b.mob.getMoveControl().setWantedPosition(c.x, c.y, c.z, 0.7);
+            return 0;
+        }
+        b.setIntent(Intent.PRESS_BUTTON);
+        if (switchWait == 0 || switchWait % 20 == 0) {
+            int r = Switches.pressFor(b, lower);
+            if (r == Switches.NONE) {
+                Switches.markNoSwitch(level, lower);
+                switchWait = 0;
+                return -1;
+            }
+            if (r == Switches.TOO_FAR) {
+                BlockPos sw = Switches.visibleSwitch(b, lower);
+                if (sw != null) {
+                    Vec3 t = Vec3.atBottomCenterOf(sw);
+                    b.mob.getMoveControl().setWantedPosition(t.x, b.mob.getY(), t.z, 0.7);
+                }
+            }
+        }
+        switchWait++;
+        if (switchWait > 70) {
+            Switches.markNoSwitch(level, lower);
+            switchWait = 0;
+            return -2;
         }
         return 0;
     }

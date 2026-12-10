@@ -1,12 +1,16 @@
 package de.nacedev.zombieapokalypse.gametest;
 
+import de.nacedev.zombieapokalypse.Config;
 import de.nacedev.zombieapokalypse.ZombieApokalypse;
 import de.nacedev.zombieapokalypse.ai.Gear;
 import de.nacedev.zombieapokalypse.ai.Role;
 import de.nacedev.zombieapokalypse.ai.ZombieBrain;
 import de.nacedev.zombieapokalypse.ai.task.PortalTask;
 import de.nacedev.zombieapokalypse.core.SmartZombies;
+import de.nacedev.zombieapokalypse.world.ApocalypseData;
+import de.nacedev.zombieapokalypse.world.TimerBar;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.EntityType;
@@ -16,6 +20,11 @@ import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ButtonBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
@@ -49,7 +58,8 @@ public final class ZombieGameTests {
     private static String info(Zombie z, ZombieBrain b) {
         return " | Zombie bei " + z.blockPosition() + " Absicht=" + b.intent() + " Aufgabe=" + b.currentTaskKind()
                 + " Nav=" + b.nav.lastStatus() + " abgebaut=" + b.statBroken + " gesetzt=" + b.statPlaced
-                + " geklettert=" + b.statClimbs + " TNT=" + b.statTnt + " Fehler=" + ZombieBrain.ERRORS;
+                + " geklettert=" + b.statClimbs + " TNT=" + b.statTnt + " eingerissen=" + b.statUndermined
+                + " Knoepfe=" + b.statButtons + " Fehler=" + ZombieBrain.ERRORS;
     }
 
     private static void reachVillager(GameTestHelper helper, Zombie z, ZombieBrain b, Villager v, String how, BooleanSupplier usedTechnique) {
@@ -209,6 +219,63 @@ public final class ZombieGameTests {
                     "Noch kein Portal, Obsidian uebrig: " + b.inv.count(Items.OBSIDIAN) + info(z, b));
             ZombieApokalypse.LOGGER.info("[ZombieTest] Netherportal gebaut und entzuendet bei {}{}", builder.inside, info(z, b));
         });
+    }
+
+    /** Der Timer: alle 30 Minuten Spielzeit eine Stufe, Countdown stimmt. */
+    @GameTest(template = "flat", timeoutTicks = 40, batch = "timer")
+    public static void evolutionTimer(GameTestHelper helper) {
+        int start = Config.START_LEVEL.get();
+        int max = Config.MAX_LEVEL.get();
+        int per = Config.MINUTES_PER_LEVEL.get();
+        helper.assertTrue(per == 30, "Timer sollte standardmaessig 30 Minuten sein, ist " + per);
+        helper.assertTrue(ApocalypseData.computeLevel(0) == start, "Start-Stufe falsch: " + ApocalypseData.computeLevel(0));
+        helper.assertTrue(ApocalypseData.computeLevel(29.9) == start, "Nach 29,9 Minuten schon aufgestiegen");
+        helper.assertTrue(ApocalypseData.computeLevel(30) == start + 1, "Nach 30 Minuten nicht aufgestiegen");
+        helper.assertTrue(ApocalypseData.computeLevel(75) == start + 2, "Nach 75 Minuten nicht Stufe " + (start + 2));
+        helper.assertTrue(ApocalypseData.computeLevel(100000) == max, "Maximum nicht eingehalten");
+        ApocalypseData d = new ApocalypseData();
+        d.points = 10;
+        helper.assertTrue(Math.abs(d.minutesToNext() - 20) < 1e-6, "Countdown falsch: " + d.minutesToNext());
+        helper.assertTrue("20:00".equals(TimerBar.formatMinutes(d.minutesToNext())), "Anzeige falsch: " + TimerBar.formatMinutes(d.minutesToNext()));
+        helper.assertTrue("1:05:00".equals(TimerBar.formatMinutes(65)), "Anzeige ueber eine Stunde falsch: " + TimerBar.formatMinutes(65));
+        ZombieApokalypse.LOGGER.info("[ZombieTest] Timer: alle {} Minuten eine Stufe, Countdown {}", per, TimerBar.formatMinutes(d.minutesToNext()));
+        helper.succeed();
+    }
+
+    /** Ziel steht oben auf einer schmalen Saeule: den Block unter seinen Fuessen wegschlagen statt hochzuklettern. */
+    @GameTest(template = "tower", timeoutTicks = 900, batch = "undermine")
+    public static void underminesTower(GameTestHelper helper) {
+        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(4, 4, 4));
+        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(1, 1, 4));
+        z.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        ZombieBrain b = brainOf(helper, z);
+        b.allowBuild = false;
+        b.allowClimb = false;
+        b.forceTarget(v);
+        reachVillager(helper, z, b, v, "Turm einreissen", () -> b.statUndermined >= 1);
+    }
+
+    /** Eisentuer ohne Spitzhacke: den Knopf daneben druecken und durchgehen. */
+    @GameTest(template = "box", timeoutTicks = 1200, batch = "button")
+    public static void pressesButtonForIronDoor(GameTestHelper helper) {
+        BlockPos lower = new BlockPos(4, 1, 4);
+        BlockState door = Blocks.IRON_DOOR.defaultBlockState()
+                .setValue(DoorBlock.FACING, Direction.EAST)
+                .setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER);
+        helper.setBlock(lower, door);
+        helper.setBlock(lower.above(), door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+        helper.setBlock(new BlockPos(3, 2, 3), Blocks.STONE_BUTTON.defaultBlockState()
+                .setValue(ButtonBlock.FACE, AttachFace.WALL)
+                .setValue(ButtonBlock.FACING, Direction.WEST));
+        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(6, 1, 4));
+        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(1, 1, 4));
+        z.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        ZombieBrain b = brainOf(helper, z);
+        b.allowDig = false;
+        b.allowBuild = false;
+        b.allowClimb = false;
+        b.forceTarget(v);
+        reachVillager(helper, z, b, v, "Knopf druecken", () -> b.statButtons >= 1);
     }
 
     /** Der Schmied gibt seine Ersatz-Ruestung einem Kameraden aus dem Trupp. */

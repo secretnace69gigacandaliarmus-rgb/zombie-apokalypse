@@ -1,9 +1,11 @@
 package de.nacedev.zombieapokalypse.ai;
 
 import de.nacedev.zombieapokalypse.world.Adapt;
+import de.nacedev.zombieapokalypse.world.Learning;
 import de.nacedev.zombieapokalypse.world.NoiseTracker;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -19,6 +21,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.entity.projectile.ThrownEnderpearl;
+import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -47,6 +50,9 @@ public final class Combat {
     private int dodgeTicks;
     private int dodgeSide = 1;
     private boolean usingBow;
+    private int strafeTimer;
+    private int strafeSide = 1;
+    private boolean breakingShield;
 
     public Combat(ZombieBrain b) {
         this.b = b;
@@ -62,6 +68,11 @@ public final class Combat {
 
     public boolean isUsingBow() {
         return usingBow;
+    }
+
+    /** Holt gerade die Axt raus, um deinen Schild auszuschalten? */
+    public boolean isBreakingShield() {
+        return breakingShield;
     }
 
     /** Jeden Tick waehrend der Jagd: Schild, Angriff, Sprung-Krit. */
@@ -84,6 +95,11 @@ public final class Combat {
         mob.getNavigation().stop();
         double speed = b.chaseSpeed() * (mob.isUsingItem() ? 0.55 : 1.0);
         Vec3 goal = offset != null && dist > 2.2 ? offset : t.position();
+        Vec3 strafe = strafeGoal(t, dist);
+        if (strafe != null) {
+            goal = strafe;
+            speed *= 0.9;
+        }
         mob.getMoveControl().setWantedPosition(goal.x, goal.y, goal.z, speed);
         if (b.isClinging()) {
             // Ueber die Kante ziehen (z.B. auf die Saeule des Spielers)
@@ -94,14 +110,41 @@ public final class Combat {
             mob.setDeltaMovement(h.x, Math.max(dm.y, 0.08), h.z);
             b.clingFor(6);
         }
-        boolean sprint = b.has(Skill.SPRINT) && wTap == 0 && dist > 1.5 && !mob.isUsingItem();
+        boolean sprint = b.has(Skill.SPRINT) && wTap == 0 && dist > 1.5 && !mob.isUsingItem() && strafe == null;
         if (mob.isSprinting() != sprint) mob.setSprinting(sprint);
         return true;
     }
 
+    /**
+     * PvP-Ausweichen: Waehrend die Waffe noch nicht wieder bereit ist, seitlich um den Spieler kreisen
+     * (schwerer zu treffen), kurz vor dem naechsten Schlag wieder reinspringen.
+     */
+    @Nullable
+    private Vec3 strafeGoal(LivingEntity t, double dist) {
+        Zombie mob = b.mob;
+        if (!b.has(Skill.STRAFE) || !(t instanceof Player) || dist > 2.9 || attackCooldown <= 4) return null;
+        if (!mob.onGround() || b.isClinging() || mob.isUsingItem() || Math.abs(t.getY() - mob.getY()) > 0.6) return null;
+        if (--strafeTimer <= 0 || mob.horizontalCollision) {
+            strafeSide = -strafeSide;
+            strafeTimer = 14 + mob.getRandom().nextInt(18);
+        }
+        Vec3 rel = mob.position().subtract(t.position());
+        rel = new Vec3(rel.x, 0, rel.z);
+        if (rel.lengthSqr() < 1.0e-3) rel = new Vec3(1, 0, 0);
+        double ang = Math.atan2(rel.z, rel.x) + strafeSide * 0.75;
+        double r = 2.1;
+        Vec3 goal = t.position().add(Math.cos(ang) * r, 0, Math.sin(ang) * r);
+        // Nicht in Abgruende oder Lava ausweichen
+        net.minecraft.core.BlockPos feet = net.minecraft.core.BlockPos.containing(goal.x, mob.getY() + 0.1, goal.z);
+        net.minecraft.world.level.block.state.BlockState below = b.level.getBlockState(feet.below());
+        if (!de.nacedev.zombieapokalypse.ai.path.BlockInfo.isFloor(below)) return null;
+        if (!de.nacedev.zombieapokalypse.ai.path.BlockInfo.passable(b.level.getBlockState(feet))) return null;
+        return new Vec3(goal.x, mob.getY(), goal.z);
+    }
+
     public boolean inReach(LivingEntity t) {
         double w = b.mob.getBbWidth() * 2.0;
-        double reach = w * w + t.getBbWidth() + (b.level() >= 5 ? 0.8 : 0.3);
+        double reach = w * w + t.getBbWidth() + (b.level() >= 8 ? 1.4 : (b.level() >= 5 ? 0.8 : 0.3));
         return b.mob.distanceToSqr(t.getX(), t.getY(), t.getZ()) <= reach;
     }
 
@@ -109,7 +152,11 @@ public final class Combat {
         Zombie mob = b.mob;
         if (mob.isUsingItem()) mob.stopUsingItem();
         if (usingBow) stopBow();
-        Gear.holdWeapon(b);
+        // Spieler blockt mit dem Schild? Axt raus - die schaltet den Schild 5 Sekunden lang aus
+        boolean blocking = t instanceof Player bp && bp.isBlocking();
+        breakingShield = blocking && b.has(Skill.SHIELD_BREAKER) && Gear.hasAxe(b);
+        if (breakingShield) Gear.hold(b, s -> s.getItem() instanceof AxeItem);
+        else Gear.holdWeapon(b);
         boolean crit = b.has(Skill.CRITS) && !mob.onGround() && mob.getDeltaMovement().y < -0.02 && !mob.isInWater();
         AttributeInstance atk = mob.getAttribute(Attributes.ATTACK_DAMAGE);
         if (crit && atk != null && !atk.hasModifier(CRIT)) atk.addTransientModifier(CRIT);
@@ -119,6 +166,10 @@ public final class Combat {
             hit = mob.doHurtTarget(t);
         } finally {
             if (atk != null && atk.hasModifier(CRIT)) atk.removeModifier(CRIT_ID);
+        }
+        if (blocking && t instanceof ServerPlayer sp) {
+            Learning.shieldBlocked(sp);
+            if (breakingShield && sp.getCooldowns().isOnCooldown(Items.SHIELD)) b.statShieldsBroken++;
         }
         if (hit) {
             ServerLevel level = b.level;
@@ -189,7 +240,7 @@ public final class Combat {
         return false;
     }
 
-    static boolean lookingAt(LivingEntity viewer, Entity target, double thr) {
+    public static boolean lookingAt(LivingEntity viewer, Entity target, double thr) {
         Vec3 view = viewer.getViewVector(1.0f).normalize();
         Vec3 to = target.getEyePosition().subtract(viewer.getEyePosition()).normalize();
         return view.dot(to) > thr;

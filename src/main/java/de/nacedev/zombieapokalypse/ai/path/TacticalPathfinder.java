@@ -1,6 +1,8 @@
 package de.nacedev.zombieapokalypse.ai.path;
 
+import de.nacedev.zombieapokalypse.ai.Switches;
 import de.nacedev.zombieapokalypse.world.DangerMemory;
+import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import net.minecraft.core.BlockPos;
@@ -35,6 +37,8 @@ public final class TacticalPathfinder {
         public boolean canClimb = true;
         public boolean canParkour = true;
         public boolean canOpenDoors = true;
+        /** Knoepfe/Hebel neben Eisentueren benutzen. */
+        public boolean canPressButtons = false;
         public int blocks;
         public int maxBreakTicks = 400;
         public float digSpeed = 1f;
@@ -216,6 +220,7 @@ public final class TacticalPathfinder {
     private final PriorityQueue<Entry> open = new PriorityQueue<>();
     private final Long2ObjectOpenHashMap<LevelChunk> chunks = new Long2ObjectOpenHashMap<>();
     private final Reference2IntOpenHashMap<BlockState> breakCache = new Reference2IntOpenHashMap<>();
+    private final Long2ByteOpenHashMap switchCache = new Long2ByteOpenHashMap();
     private final BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
     private long lastChunkKey = Long.MIN_VALUE;
     private LevelChunk lastChunk;
@@ -380,7 +385,36 @@ public final class TacticalPathfinder {
             return 0;
         }
         if ((f & BlockInfo.OPENABLE) != 0 && caps.canOpenDoors) return 3;
+        if ((f & BlockInfo.METAL_DOOR) != 0 && caps.canPressButtons) {
+            if (Switches.isOpen(s)) return 2;
+            if (switchNear(x, y, z, s)) return 14;
+        }
         return breakCost(s, x, y, z);
+    }
+
+    /** Gibt es neben dieser Eisentuer einen Knopf oder Hebel? */
+    private boolean switchNear(int x, int y, int z, BlockState door) {
+        BlockPos lower = Switches.lowerHalf(new BlockPos(x, y, z), door);
+        long key = lower.asLong();
+        byte cached = switchCache.get(key);
+        if (cached != 0) return cached > 0;
+        boolean found = false;
+        if (!Switches.knownNoSwitch(level, lower)) {
+            outer:
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dy = -1; dy <= 2; dy++) {
+                    for (int dz = -2; dz <= 2; dz++) {
+                        BlockState s = get(lower.getX() + dx, lower.getY() + dy, lower.getZ() + dz);
+                        if (s != null && Switches.isSwitch(s)) {
+                            found = true;
+                            break outer;
+                        }
+                    }
+                }
+            }
+        }
+        switchCache.put(key, (byte) (found ? 1 : -1));
+        return found;
     }
 
     /** Kosten, einen festen Block abzubauen (nie 0), -1 = geht nicht. */
