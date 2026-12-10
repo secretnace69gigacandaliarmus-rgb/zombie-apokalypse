@@ -30,6 +30,10 @@ public final class GatherTask extends Task {
     private final ArrayDeque<BlockPos> vein = new ArrayDeque<>();
     private int failTicks;
 
+    public EconomyPlanner.Res res() {
+        return res;
+    }
+
     public GatherTask(ZombieBrain b, EconomyPlanner.Res res, @Nullable OreMemory.Cat cat, BlockPos target, int want) {
         super(b);
         this.res = res;

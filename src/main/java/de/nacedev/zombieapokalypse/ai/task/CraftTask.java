@@ -60,6 +60,7 @@ public final class CraftTask extends Task {
                     b.inv.remove(Items.CRAFTING_TABLE, 1);
                     table = spot;
                     ownTable = true;
+                    b.noteWorkstation(spot, true);
                 } else {
                     virtual = true;
                 }
@@ -116,6 +117,7 @@ public final class CraftTask extends Task {
         if (ownTable && table != null && b.level.getBlockState(table).is(Blocks.CRAFTING_TABLE)) {
             b.level.destroyBlock(table, false, b.mob);
             b.inv.add(new ItemStack(Items.CRAFTING_TABLE));
+            b.noteWorkstation(null, true);
         }
         ownTable = false;
         table = null;

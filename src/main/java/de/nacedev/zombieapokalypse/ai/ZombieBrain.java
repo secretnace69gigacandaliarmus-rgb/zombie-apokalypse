@@ -7,6 +7,8 @@ import de.nacedev.zombieapokalypse.ai.nav.Navigator;
 import de.nacedev.zombieapokalypse.ai.path.BlockInfo;
 import de.nacedev.zombieapokalypse.ai.path.TacticalPathfinder;
 import de.nacedev.zombieapokalypse.ai.task.DeliverTask;
+import de.nacedev.zombieapokalypse.ai.task.GatherBlocksTask;
+import de.nacedev.zombieapokalypse.ai.task.GatherTask;
 import de.nacedev.zombieapokalypse.ai.task.HuntTask;
 import de.nacedev.zombieapokalypse.ai.task.InvestigateTask;
 import de.nacedev.zombieapokalypse.ai.task.PortalTask;
@@ -438,6 +440,12 @@ public final class ZombieBrain {
         if (t instanceof InvestigateTask) investigatePos = null;
         if (t instanceof HuntTask && st == Task.Status.FAILED && targetLost(now())) clearTarget();
         if (t instanceof RetreatTask) retreatCooldown = 200;
+        // Sammeln klappt gerade nicht (kein Werkzeug, nichts in der Naehe): nicht sofort wieder versuchen
+        if (st == Task.Status.FAILED && t instanceof GatherBlocksTask) {
+            block(EconomyPlanner.Res.BLOCKS, 20 * 20);
+            block(EconomyPlanner.Res.STONE, 20 * 20);
+        }
+        if (st == Task.Status.FAILED && t instanceof GatherTask g) block(g.res(), 20 * 20);
         if (t instanceof PortalTask) {
             if (st == Task.Status.FAILED) {
                 portalFails++;
@@ -976,6 +984,12 @@ public final class ZombieBrain {
             }
         }
         return null;
+    }
+
+    /** Werkbank/Ofen wurde gerade aufgestellt (oder wieder eingepackt: null). */
+    public void noteWorkstation(@Nullable BlockPos p, boolean table) {
+        if (table) cachedTable = p == null ? null : p.immutable();
+        else cachedFurnace = p == null ? null : p.immutable();
     }
 
     public boolean hasWorkstationNearby(boolean table) {

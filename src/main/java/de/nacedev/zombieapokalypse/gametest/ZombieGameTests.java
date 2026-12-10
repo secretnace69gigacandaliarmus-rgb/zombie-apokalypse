@@ -12,6 +12,8 @@ import de.nacedev.zombieapokalypse.world.TimerBar;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.monster.Zombie;
@@ -77,9 +79,25 @@ public final class ZombieGameTests {
             boolean near = z.isAlive() && v.isAlive() && z.distanceTo(v) < 2.7;
             boolean hurt = !v.isAlive() || v.getHealth() < v.getMaxHealth();
             helper.assertTrue(near || hurt, "Zombie ist noch nicht beim Dorfbewohner" + info(z, b));
-            helper.assertTrue(usedTechnique.getAsBoolean(), "Ziel erreicht, aber nicht durch " + how + info(z, b));
+            helper.assertTrue(usedTechnique.getAsBoolean(), "Ziel erreicht, aber nicht durch " + how + info(z, b) + victim(v));
             ZombieApokalypse.LOGGER.info("[ZombieTest] {} geschafft{}", how, info(z, b));
+            cleanup(z, v);
         });
+    }
+
+    /** Was ist mit dem Dorfbewohner passiert? */
+    private static String victim(Villager v) {
+        DamageSource src = v.getLastDamageSource();
+        return " | Dorfbewohner: lebt=" + v.isAlive() + " leben=" + v.getHealth() + " bei " + v.blockPosition().toShortString()
+                + " schaden=" + (src == null ? "-" : src.getMsgId() + (src.getEntity() == null ? "" : " von " + src.getEntity().getName().getString()
+                + " bei " + src.getEntity().blockPosition().toShortString()));
+    }
+
+    /** Nach dem Test die eigenen Mobs entfernen, damit sie nicht in spaeteren Tests herumlaufen. */
+    private static void cleanup(Entity... entities) {
+        for (Entity e : entities) {
+            if (e != null && !e.isRemoved()) e.discard();
+        }
     }
 
     /** Der Zombie bekommt ein Gehirn und laeuft ohne Fehler. */
@@ -90,6 +108,7 @@ public final class ZombieGameTests {
         helper.runAfterDelay(60, () -> {
             helper.assertTrue(b.isActive(), "Gehirn nicht aktiv");
             helper.assertTrue(ZombieBrain.ERRORS == 0, "KI-Fehler" + info(z, b));
+            cleanup(z);
             helper.succeed();
         });
     }
@@ -204,6 +223,7 @@ public final class ZombieGameTests {
                     + " Waffe-Stufe: " + Gear.bestTier(b, Gear.Slot.WEAPON) + info(z, b));
             helper.assertTrue(b.statSmelted >= 1 && b.statCrafted >= 3, "Eisenschwert ohne Schmelzen/Craften?" + info(z, b));
             ZombieApokalypse.LOGGER.info("[ZombieTest] Selbst ausgeruestet: {} Rezepte gecraftet, {} Erze geschmolzen{}", b.statCrafted, b.statSmelted, info(z, b));
+            cleanup(z);
         });
     }
 
@@ -227,6 +247,7 @@ public final class ZombieGameTests {
             helper.assertTrue(result[0] == 1 && helper.getLevel().getBlockState(builder.inside).is(Blocks.NETHER_PORTAL),
                     "Noch kein Portal, Obsidian uebrig: " + b.inv.count(Items.OBSIDIAN) + info(z, b));
             ZombieApokalypse.LOGGER.info("[ZombieTest] Netherportal gebaut und entzuendet bei {}{}", builder.inside, info(z, b));
+            cleanup(z);
         });
     }
 
@@ -294,6 +315,7 @@ public final class ZombieGameTests {
                     "Kamerad hat noch keinen Brustpanzer" + info(smith, a) + " / Kamerad:" + info(mate, m));
             helper.assertTrue(a.statDelivered >= 1, "Brustpanzer nicht vom Schmied?" + info(smith, a));
             ZombieApokalypse.LOGGER.info("[ZombieTest] Schmied hat Kamerad ausgeruestet{}", info(smith, a));
+            cleanup(smith, mate);
         });
     }
 }

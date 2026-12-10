@@ -68,6 +68,7 @@ public final class SmeltTask extends Task {
             BlockState st = Blocks.FURNACE.defaultBlockState().setValue(AbstractFurnaceBlock.FACING, face).setValue(AbstractFurnaceBlock.LIT, true);
             if (spot != null && b.placeBlock(spot, st)) {
                 b.inv.remove(Items.FURNACE, 1);
+                b.noteWorkstation(spot, false);
                 furnace = spot;
             } else {
                 virtual = true;
@@ -135,6 +136,7 @@ public final class SmeltTask extends Task {
         if (furnace != null && b.level.getBlockState(furnace).is(Blocks.FURNACE)) {
             b.level.destroyBlock(furnace, false, b.mob);
             b.inv.add(new ItemStack(Items.FURNACE));
+            b.noteWorkstation(null, false);
         }
         furnace = null;
     }
