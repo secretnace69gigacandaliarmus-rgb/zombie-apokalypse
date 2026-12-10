@@ -4,6 +4,8 @@ import de.nacedev.zombieapokalypse.Config;
 import de.nacedev.zombieapokalypse.ZombieApokalypse;
 import de.nacedev.zombieapokalypse.ai.Gear;
 import de.nacedev.zombieapokalypse.ai.Role;
+import de.nacedev.zombieapokalypse.ai.Skill;
+import de.nacedev.zombieapokalypse.ai.path.TacticalPathfinder;
 import de.nacedev.zombieapokalypse.ai.ZombieBrain;
 import de.nacedev.zombieapokalypse.ai.task.PortalTask;
 import de.nacedev.zombieapokalypse.core.SmartZombies;
@@ -277,6 +279,16 @@ public final class ZombieGameTests {
         b.allowBuild = false;
         b.allowClimb = false;
         b.forceTarget(v);
+        int[] tick = {0};
+        helper.onEachTick(() -> {
+            if (++tick[0] % 40 != 0) return;
+            TacticalPathfinder.Step st = b.nav.currentStep();
+            ZombieApokalypse.LOGGER.info("[ZombieTest] Tuer-Diagnose t={} pos={} ziel={} aufgabe={} absicht={} nav={} taktisch={} unerreichbar={} schritt={} tuer={} knopf={} faehigkeit={}",
+                    tick[0], helper.relativePos(z.blockPosition()), b.target() == null ? "-" : helper.relativePos(b.target().blockPosition()),
+                    b.currentTaskKind(), b.intent(), b.nav.lastStatus(), b.nav.isTactical(), b.nav.isUnreachable(),
+                    st == null ? "-" : st.type + " " + helper.relativePos(st.pos) + " breaks=" + st.breaks.size(),
+                    helper.getBlockState(lower), helper.getBlockState(new BlockPos(3, 2, 3)), b.has(Skill.PRESS_BUTTONS));
+        });
         reachVillager(helper, z, b, v, "Knopf druecken", () -> b.statButtons >= 1);
     }
 

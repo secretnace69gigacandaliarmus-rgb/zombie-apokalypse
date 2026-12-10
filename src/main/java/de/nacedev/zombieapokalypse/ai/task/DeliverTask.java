@@ -56,7 +56,8 @@ public final class DeliverTask extends Task {
             double bestGain = 0;
             for (ZombieBrain o : mates) {
                 if (o == b || o.mob.distanceToSqr(b.mob) > 40 * 40 || o.hasTarget()) continue;
-                double gain = Gear.upgradeValue(o, s);
+                // Nutzen geteilt durch Entfernung: lieber dem Kameraden direkt daneben
+                double gain = Gear.upgradeValue(o, s) / (1.0 + o.mob.distanceTo(b.mob) / 8.0);
                 if (gain > bestGain) {
                     bestGain = gain;
                     best = o;
