@@ -275,11 +275,14 @@ public final class ZombieGameTests {
         b.forceTarget(v);
         int[] tick = {0};
         helper.onEachTick(() -> {
-            if (++tick[0] % 100 != 0) return;
+            if (++tick[0] % 25 != 0 || tick[0] > 400) return;
             TacticalPathfinder.Step st = b.nav.currentStep();
-            ZombieApokalypse.LOGGER.info("[ZombieTest] Tuer-Diagnose t={} zombie={} y={} ziel={} nav={} taktisch={} unerreichbar={} schritt={} verlauf={}",
-                    tick[0], z.blockPosition().toShortString(), String.format("%.2f", z.getY()), v.blockPosition().toShortString(),
-                    b.nav.lastStatus(), b.nav.isTactical(), b.nav.isUnreachable(),
+            BlockPos feet = z.blockPosition();
+            ZombieApokalypse.LOGGER.info("[ZombieTest] Tuer-Diagnose t={} zombie={} y={} leben={} lebt={} schaden={} fuesse={} kopf={} imBlock={} ziel={} leben={} nav={} unerreichbar={} schritt={} verlauf={}",
+                    tick[0], feet.toShortString(), String.format("%.2f", z.getY()), z.getHealth(), z.isAlive(),
+                    z.getLastDamageSource() == null ? "-" : z.getLastDamageSource().getMsgId(),
+                    helper.getLevel().getBlockState(feet).getBlock(), helper.getLevel().getBlockState(feet.above()).getBlock(), z.isInWall(),
+                    v.blockPosition().toShortString(), v.getHealth(), b.nav.lastStatus(), b.nav.isUnreachable(),
                     st == null ? "-" : st.type + " " + st.pos.toShortString() + " breaks=" + st.breaks.size(), b.trace());
         });
         reachVillager(helper, z, b, v, "Knopf druecken", () -> b.statButtons >= 1);
