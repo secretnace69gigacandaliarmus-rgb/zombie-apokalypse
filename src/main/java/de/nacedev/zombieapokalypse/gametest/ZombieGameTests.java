@@ -4,8 +4,6 @@ import de.nacedev.zombieapokalypse.Config;
 import de.nacedev.zombieapokalypse.ZombieApokalypse;
 import de.nacedev.zombieapokalypse.ai.Gear;
 import de.nacedev.zombieapokalypse.ai.Role;
-import de.nacedev.zombieapokalypse.ai.Skill;
-import de.nacedev.zombieapokalypse.ai.path.BlockInfo;
 import de.nacedev.zombieapokalypse.ai.path.TacticalPathfinder;
 import de.nacedev.zombieapokalypse.ai.ZombieBrain;
 import de.nacedev.zombieapokalypse.ai.task.PortalTask;
@@ -13,7 +11,6 @@ import de.nacedev.zombieapokalypse.core.SmartZombies;
 import de.nacedev.zombieapokalypse.world.ApocalypseData;
 import de.nacedev.zombieapokalypse.world.TimerBar;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.EntityType;
@@ -23,11 +20,6 @@ import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.ButtonBlock;
-import net.minecraft.world.level.block.DoorBlock;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.AttachFace;
-import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
@@ -62,7 +54,7 @@ public final class ZombieGameTests {
         return " | Zombie bei " + z.blockPosition() + " Absicht=" + b.intent() + " Aufgabe=" + b.currentTaskKind()
                 + " Nav=" + b.nav.lastStatus() + " abgebaut=" + b.statBroken + " gesetzt=" + b.statPlaced
                 + " geklettert=" + b.statClimbs + " TNT=" + b.statTnt + " eingerissen=" + b.statUndermined
-                + " Knoepfe=" + b.statButtons + " Fehler=" + ZombieBrain.ERRORS;
+                + " Knoepfe=" + b.statButtons + " Fehler=" + ZombieBrain.ERRORS + " Verlauf=[" + b.trace() + "]";
     }
 
     private static void reachVillager(GameTestHelper helper, Zombie z, ZombieBrain b, Villager v, String how, BooleanSupplier usedTechnique) {
@@ -259,20 +251,9 @@ public final class ZombieGameTests {
     }
 
     /** Eisentuer ohne Spitzhacke: den Knopf daneben druecken und durchgehen. */
-    @GameTest(template = "box", timeoutTicks = 1200, batch = "button")
+    @GameTest(template = "irondoor", timeoutTicks = 1200, batch = "button")
     public static void pressesButtonForIronDoor(GameTestHelper helper) {
-        BlockPos lower = new BlockPos(4, 1, 4);
-        BlockState door = Blocks.IRON_DOOR.defaultBlockState()
-                .setValue(DoorBlock.FACING, Direction.EAST)
-                .setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER);
-        helper.setBlock(lower, door);
-        helper.setBlock(lower.above(), door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
-        helper.setBlock(new BlockPos(3, 2, 3), Blocks.STONE_BUTTON.defaultBlockState()
-                .setValue(ButtonBlock.FACE, AttachFace.WALL)
-                .setValue(ButtonBlock.FACING, Direction.WEST));
-        // Dorfbewohner bleibt hinten im Raum stehen (sonst laeuft er an die Tuer und ist "nah genug")
-        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(7, 1, 4));
-        v.setNoAi(true);
+        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(6, 1, 4));
         Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(1, 1, 4));
         z.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         ZombieBrain b = brainOf(helper, z);
@@ -282,26 +263,12 @@ public final class ZombieGameTests {
         b.forceTarget(v);
         int[] tick = {0};
         helper.onEachTick(() -> {
-            tick[0]++;
-            if (tick[0] == 5) {
-                TacticalPathfinder.Caps caps = b.pathCaps();
-                TacticalPathfinder pf = new TacticalPathfinder(helper.getLevel(), z.blockPosition(), TacticalPathfinder.attackGoal(v.blockPosition()), caps, 6000);
-                for (int i = 0; i < 100 && !pf.finished(); i++) pf.step(1000);
-                TacticalPathfinder.Result r = pf.result();
-                StringBuilder sb = new StringBuilder();
-                if (r != null) for (TacticalPathfinder.Step st : r.steps) sb.append(st.type).append('@').append(st.pos.toShortString()).append(st.breaks.isEmpty() ? "" : "!" + st.breaks.size()).append(' ');
-                ZombieApokalypse.LOGGER.info("[ZombieTest] Tuer-Weg: komplett={} schritte=[{}] knoepfe={} graben={} tuerFlags={} zombie={} dorfbewohner={} tuer={} knopf={}",
-                        r == null ? "null" : r.complete, sb, caps.canPressButtons, caps.canBreak, BlockInfo.flags(helper.getBlockState(lower)),
-                        z.blockPosition().toShortString(), v.blockPosition().toShortString(), helper.absolutePos(lower).toShortString(),
-                        helper.absolutePos(new BlockPos(3, 2, 3)).toShortString());
-            }
-            if (tick[0] % 40 != 0) return;
+            if (++tick[0] % 100 != 0) return;
             TacticalPathfinder.Step st = b.nav.currentStep();
-            ZombieApokalypse.LOGGER.info("[ZombieTest] Tuer-Diagnose t={} pos={} y={} ziel={} aufgabe={} absicht={} nav={} taktisch={} unerreichbar={} schritt={} tuerOffen={}",
-                    tick[0], z.blockPosition().toShortString(), String.format("%.2f", z.getY()), b.target() == null ? "-" : b.target().blockPosition().toShortString(),
-                    b.currentTaskKind(), b.intent(), b.nav.lastStatus(), b.nav.isTactical(), b.nav.isUnreachable(),
-                    st == null ? "-" : st.type + " " + st.pos.toShortString() + " breaks=" + st.breaks.size(),
-                    helper.getBlockState(lower).getValue(DoorBlock.OPEN));
+            ZombieApokalypse.LOGGER.info("[ZombieTest] Tuer-Diagnose t={} zombie={} y={} ziel={} nav={} taktisch={} unerreichbar={} schritt={} verlauf={}",
+                    tick[0], z.blockPosition().toShortString(), String.format("%.2f", z.getY()), v.blockPosition().toShortString(),
+                    b.nav.lastStatus(), b.nav.isTactical(), b.nav.isUnreachable(),
+                    st == null ? "-" : st.type + " " + st.pos.toShortString() + " breaks=" + st.breaks.size(), b.trace());
         });
         reachVillager(helper, z, b, v, "Knopf druecken", () -> b.statButtons >= 1);
     }

@@ -176,6 +176,18 @@ public final class ZombieBrain {
     public int statUndermined;
     public int statButtons;
     public int statShieldsBroken;
+    /** Die letzten Aufgabenwechsel (zur Fehlersuche in Tests). */
+    private final java.util.ArrayDeque<String> trace = new java.util.ArrayDeque<>();
+
+    private void trace(String s) {
+        if (trace.size() >= 10) trace.pollFirst();
+        trace.addLast(now() + ":" + s);
+    }
+
+    public String trace() {
+        return String.join(" ", trace);
+    }
+
     /** Nur fuer Tests: KI anhalten, damit ein Test einzelne Bausteine steuern kann. */
     public boolean testFrozen;
 
@@ -245,6 +257,7 @@ public final class ZombieBrain {
     }
 
     public void onGoalStop() {
+        trace("goalStop");
         if (task != null) {
             try {
                 task.stop();
@@ -336,6 +349,7 @@ public final class ZombieBrain {
                 Task current = task;
                 Task.Status st = current.run();
                 if (st != Task.Status.RUNNING && task == current) {
+                    trace("end " + current.kind() + " " + st);
                     task = null;
                     current.stop();
                     onTaskEnded(current, st);
@@ -415,6 +429,7 @@ public final class ZombieBrain {
         }
         nav.stop();
         breaker.reset();
+        trace("start " + (next == null ? "-" : next.kind()));
         task = next;
         if (next != null) next.start();
     }

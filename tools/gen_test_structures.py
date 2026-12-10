@@ -48,7 +48,11 @@ def write_structure(path, size, blocks):
     for (x, y, z), name in sorted(blocks.items()):
         if name not in index:
             index[name] = len(palette)
-            palette.append({"Name": (TAG_STRING, name)})
+            entry = {"Name": (TAG_STRING, name.split("[")[0])}
+            if "[" in name:
+                props = name[name.index("[") + 1:name.rindex("]")]
+                entry["Properties"] = (TAG_COMPOUND, {k: (TAG_STRING, v) for k, v in (kv.split("=") for kv in props.split(","))})
+            palette.append(entry)
         entries.append({
             "pos": (TAG_LIST, (TAG_INT, [x, y, z])),
             "state": (TAG_INT, index[name]),
@@ -141,6 +145,20 @@ def main():
                 if not inside:
                     b[(x, y, z)] = STONE
     write_structure(os.path.join(root, "box.nbt"), (11, 6, 9), b)
+
+    # irondoor: wie box, aber mit Eisentuer in der Westwand und Steinknopf aussen daneben
+    b = {}
+    floor(b, 11, 9, 0)
+    for x in range(4, 9):
+        for z in range(2, 7):
+            for y in range(1, 4):
+                inside = 5 <= x <= 7 and 3 <= z <= 5 and 1 <= y <= 2
+                if not inside:
+                    b[(x, y, z)] = STONE
+    b[(4, 1, 4)] = "minecraft:iron_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
+    b[(4, 2, 4)] = "minecraft:iron_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
+    b[(3, 2, 3)] = "minecraft:stone_button[face=wall,facing=west,powered=false]"
+    write_structure(os.path.join(root, "irondoor.nbt"), (11, 6, 9), b)
 
     # tower: 1x1 Erdsaeule (3 hoch), oben ein Glaskaefig fuer den Dorfbewohner
     b = {}
