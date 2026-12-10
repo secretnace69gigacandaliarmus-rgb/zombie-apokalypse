@@ -23,7 +23,8 @@ und den schnellsten Weg zu dir findet – egal ob du **tief unter der Erde** ode
 - **Trupp-Funk**: Wer dich sieht, alarmiert die anderen
 - **Abfangen**: Sie laufen dahin, wo du gleich sein wirst
 - **Nether**: Gehst du durchs Portal, folgen sie dir. Hast du das Portal kaputt gemacht, zünden sie es neu an –
-  oder bauen aus Obsidian ein **eigenes Portal**
+  oder bauen aus 10 Obsidian ein **eigenes Portal** und entzünden es mit einem Feuerzeug
+  (Obsidian holen sie sich wie du: mit einer Diamantspitzhacke – oder aus deinen Truhen)
 
 **Kampf**
 - Waffen-Abklingzeit wie bei Spielern, **Sprung-Krits**, Sprint-Rückstoß
@@ -111,6 +112,20 @@ Spawner, Portale usw. fassen sie nie an (Tag `zombieapokalypse:zombie_proof`).
 
 Die fertige JAR findest du unter **Releases** (oder Actions → Build → Artifacts).
 In den `mods`-Ordner einer Minecraft-**1.20.1**-Installation mit **Forge 47.x** legen.
+
+## Automatisch getestet
+
+Bei jedem Build laufen 11 Tests in einer echten Minecraft-Welt. Ein Zombie muss jeweils …
+- sich senkrecht zu einem Ziel in einer Höhle runtergraben
+- sich zu einer entfernten Höhle durch den Stein graben
+- eine Säule bauen, um auf einen Turm zu kommen
+- ohne Blöcke die Turmwand hochklettern
+- eine Brücke über einen Abgrund bauen
+- sich durch eine Bunkerwand graben
+- die Bunkerwand mit TNT sprengen
+- sich selbst ein Eisenschwert herstellen (Bretter, Werkbank, Holzspitzhacke, Stein abbauen, Ofen, Eisen schmelzen)
+- als Schmied seine Ersatzrüstung einem Kameraden bringen
+- ein Netherportal aus Obsidian bauen und entzünden
 
 ## Selbst bauen
 
