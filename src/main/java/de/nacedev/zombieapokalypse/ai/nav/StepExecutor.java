@@ -211,6 +211,7 @@ final class StepExecutor {
                 mob.resetFallDistance();
                 if (mob.getY() >= to.getY() - 0.02) {
                     b.statClimbs++;
+                    b.clingFor(15);
                     return 1;
                 }
             }

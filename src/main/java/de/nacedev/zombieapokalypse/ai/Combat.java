@@ -80,11 +80,20 @@ public final class Combat {
     /** Auf kurze Distanz direkt auf das Ziel zu (ohne Wegsuche), wie ein Spieler. */
     public boolean directApproach(LivingEntity t, double dist, boolean see, @Nullable Vec3 offset) {
         Zombie mob = b.mob;
-        if (!see || dist > 3.6 || Math.abs(t.getY() - mob.getY()) > 1.2 || mob.isInWater()) return false;
+        if (!see || dist > 3.6 || Math.abs(t.getY() - mob.getY()) > (b.isClinging() ? 2.2 : 1.2) || mob.isInWater()) return false;
         mob.getNavigation().stop();
         double speed = b.chaseSpeed() * (mob.isUsingItem() ? 0.55 : 1.0);
         Vec3 goal = offset != null && dist > 2.2 ? offset : t.position();
         mob.getMoveControl().setWantedPosition(goal.x, goal.y, goal.z, speed);
+        if (b.isClinging()) {
+            // Ueber die Kante ziehen (z.B. auf die Saeule des Spielers)
+            Vec3 d = goal.subtract(mob.position());
+            Vec3 h = new Vec3(d.x, 0, d.z);
+            if (h.lengthSqr() > 1e-4) h = h.normalize().scale(0.12);
+            Vec3 dm = mob.getDeltaMovement();
+            mob.setDeltaMovement(h.x, Math.max(dm.y, 0.08), h.z);
+            b.clingFor(6);
+        }
         boolean sprint = b.has(Skill.SPRINT) && wTap == 0 && dist > 1.5 && !mob.isUsingItem();
         if (mob.isSprinting() != sprint) mob.setSprinting(sprint);
         return true;

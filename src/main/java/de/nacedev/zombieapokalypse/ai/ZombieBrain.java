@@ -153,6 +153,7 @@ public final class ZombieBrain {
     private Vec3 fleeFrom = Vec3.ZERO;
     public long lastFireHurtTick = -100000;
     private BlockPos waterPlaced;
+    private int clingTicks;
     private int waterTimer;
     private long workstationTick = -1000;
     private BlockPos cachedTable;
@@ -1022,7 +1023,38 @@ public final class ZombieBrain {
 
     // ================================================================== Reflexe
 
+    /** Nach dem Klettern kurz an der Wand festhalten (z.B. oben an deiner Saeule). */
+    public void clingFor(int ticks) {
+        clingTicks = Math.max(clingTicks, ticks);
+    }
+
+    public boolean isClinging() {
+        return clingTicks > 0 && !mob.onGround();
+    }
+
+    private boolean wallAdjacent() {
+        BlockPos feet = mob.blockPosition();
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            for (int dy = -1; dy <= 1; dy++) {
+                BlockPos q = feet.relative(d).above(dy);
+                if (!level.getBlockState(q).getCollisionShape(level, q).isEmpty()) return true;
+            }
+        }
+        return false;
+    }
+
     private void reflexes(long now) {
+        // An der Wand festhalten
+        if (clingTicks > 0) {
+            clingTicks--;
+            if (mob.onGround() || mob.isInWater() || !wallAdjacent()) {
+                clingTicks = 0;
+            } else {
+                Vec3 dm = mob.getDeltaMovement();
+                if (dm.y < 0) mob.setDeltaMovement(dm.x, 0.0, dm.z);
+                mob.resetFallDistance();
+            }
+        }
         // Schwimmen statt ertrinken
         if (mob.isInWater() && mob.getFluidHeight(FluidTags.WATER) > mob.getFluidJumpThreshold() && !nav.isDiving()) {
             mob.getJumpControl().jump();

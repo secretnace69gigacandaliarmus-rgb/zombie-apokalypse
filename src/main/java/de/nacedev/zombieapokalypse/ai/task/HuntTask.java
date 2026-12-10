@@ -94,6 +94,7 @@ public final class HuntTask extends Task {
         stalkTicks = Math.max(0, stalkTicks - 1);
 
         b.combat.update(t, dist, see);
+        if (b.isClinging() && dist < 3.2) b.clingFor(10);
 
         Vec3 flank = flankOffset(t, dist);
         Vec3 dodge = b.combat.dodgeTarget(t, dist);

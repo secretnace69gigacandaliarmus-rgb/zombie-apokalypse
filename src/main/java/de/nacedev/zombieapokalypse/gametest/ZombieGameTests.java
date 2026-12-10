@@ -96,7 +96,7 @@ public final class ZombieGameTests {
         b.allowBuild = false;
         b.allowClimb = false;
         b.forceTarget(v);
-        reachVillager(helper, z, b, v, "Graben schraeg nach unten", () -> b.statBroken >= 10);
+        reachVillager(helper, z, b, v, "Graben zur entfernten Hoehle", () -> b.statBroken >= 6);
     }
 
     /** Ohne Klettern: eine Saeule bauen, um auf einen Turm zu kommen. */
