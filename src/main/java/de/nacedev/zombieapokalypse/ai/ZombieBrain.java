@@ -160,6 +160,15 @@ public final class ZombieBrain {
     private final EnumMap<Adapt, Double> adaptCache = new EnumMap<>(Adapt.class);
     private long adaptTick = -1000;
 
+    // Statistik (fuer Tests und /apokalypse)
+    public int statBroken;
+    public int statPlaced;
+    public int statClimbs;
+    public int statTnt;
+    public int statDelivered;
+    public int statCrafted;
+    public int statSmelted;
+
     // Fuer Tests
     public Boolean allowClimb;
     public Boolean allowBuild;
@@ -519,7 +528,7 @@ public final class ZombieBrain {
         }
 
         // Gefahren: aufblaehende Creeper, gezuendetes TNT
-        if ((now + mob.getId()) % 3 == 0) {
+        if ((now + mob.getId()) % 5 == 0) {
             for (Creeper c : level.getEntitiesOfClass(Creeper.class, mob.getBoundingBox().inflate(5), x -> x.getSwellDir() > 0)) {
                 flee(c.position(), 30);
                 break;
@@ -839,6 +848,7 @@ public final class ZombieBrain {
             inv.add(stack);
             return false;
         }
+        statPlaced++;
         return true;
     }
 

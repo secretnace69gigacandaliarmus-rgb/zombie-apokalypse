@@ -44,7 +44,7 @@ jobs:
         if: always()
         run: |
           echo "==== GAMETEST-ZUSAMMENFASSUNG ===="
-          grep -E "GameTest|gametest|Test |test |passed|failed|Failed|PASSED|FAILED|Exception|ZombieApokalypse|zombieapokalypse" gametest.log | tail -n 200 || true
+          grep -E "ZombieTest|GAME TESTS|required tests|tests passed|failed|Failed|FAILED|Exception|Zombie Apokalypse|Zombie-KI|Wegsuche" gametest.log | tail -n 200 || true
 
       - name: Release mit fertiger JAR erstellen
         if: steps.build.outcome == 'success'

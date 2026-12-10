@@ -94,6 +94,7 @@ public final class CraftTask extends Task {
             craftTimer = 0;
             ItemStack out = recipe.craft(b.inv);
             crafted++;
+            b.statCrafted++;
             Vec3 at = table != null ? Vec3.atCenterOf(table).add(0, 0.6, 0) : b.mob.position().add(0, 1.2, 0);
             b.level.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, out), at.x, at.y, at.z, 6, 0.2, 0.15, 0.2, 0.05);
             b.level.playSound(null, BlockPos.containing(at), SoundEvents.VILLAGER_WORK_TOOLSMITH, SoundSource.HOSTILE, 0.7f, 0.8f);

@@ -119,6 +119,7 @@ public final class BlockBreaker {
             tool.hurtAndBreak(1, mob, e -> e.broadcastBreakEvent(EquipmentSlot.MAINHAND));
         }
         OreMemory.onRemoved(level, p);
+        b.statBroken++;
         pos = null;
         progress = 0;
         needed = 0;

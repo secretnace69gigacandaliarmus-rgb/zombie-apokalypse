@@ -97,6 +97,7 @@ public final class BreachTask extends Task {
                 tnt.setFuse(50);
                 b.level.addFreshEntity(tnt);
                 primed = tnt;
+                b.statTnt++;
                 b.level.playSound(null, spot, SoundEvents.FLINTANDSTEEL_USE, SoundSource.HOSTILE, 1f, 1f);
                 b.level.playSound(null, spot, SoundEvents.TNT_PRIMED, SoundSource.HOSTILE, 1f, 1f);
                 mob.swing(InteractionHand.MAIN_HAND);

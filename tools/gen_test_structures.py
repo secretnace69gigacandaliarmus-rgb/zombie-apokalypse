@@ -110,6 +110,27 @@ def main():
                 b[(x, y, z)] = STONE
     write_structure(os.path.join(root, "pillar.nbt"), (11, 12, 11), b)
 
+    # dig2: Ziel schraeg unten (graben + Tunnel/Treppe)
+    b = {}
+    floor(b, 12, 7, 0)
+    for x in range(12):
+        for z in range(7):
+            for y in range(1, 11):
+                if 8 <= x <= 10 and 2 <= z <= 4 and 2 <= y <= 3:
+                    continue
+                b[(x, y, z)] = STONE
+    write_structure(os.path.join(root, "dig2.nbt"), (12, 14, 7), b)
+
+    # gap: zwei 6 hohe Plattformen mit 4 Bloecken Abgrund dazwischen
+    b = {}
+    for x in list(range(0, 4)) + list(range(8, 12)):
+        for z in range(5):
+            for y in range(0, 6):
+                if x == 10 and z == 2 and y >= 4:
+                    continue
+                b[(x, y, z)] = STONE
+    write_structure(os.path.join(root, "gap.nbt"), (12, 9, 5), b)
+
     # box: geschlossener Steinbunker, innen 3x2x3
     b = {}
     floor(b, 11, 9, 0)

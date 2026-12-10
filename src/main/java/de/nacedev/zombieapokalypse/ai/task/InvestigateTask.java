@@ -30,7 +30,7 @@ public final class InvestigateTask extends Task {
         if (ticks > 700) return Status.FAILED;
         b.setIntent(Intent.INVESTIGATE);
         boolean underground = !b.level.canSeeSky(pos.above());
-        boolean tactical = b.has(Skill.DIG) && underground && b.level() >= 4;
+        boolean tactical = b.has(Skill.DIG) && underground && b.level() >= 3;
         double speed = b.level() >= 5 ? b.chaseSpeed() * 0.9 : b.walkSpeed();
         b.nav.moveTo(pos, 2, speed, tactical, Navigator.KIND_STAND);
         Navigator.Status st = b.nav.tick();

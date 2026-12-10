@@ -1,14 +1,18 @@
 package de.nacedev.zombieapokalypse.ai.task;
 
 import de.nacedev.zombieapokalypse.ModTags;
+import de.nacedev.zombieapokalypse.ai.Gear;
 import de.nacedev.zombieapokalypse.ai.Intent;
 import de.nacedev.zombieapokalypse.ai.ZombieBrain;
 import de.nacedev.zombieapokalypse.ai.nav.Navigator;
 import de.nacedev.zombieapokalypse.ai.path.BlockInfo;
+import de.nacedev.zombieapokalypse.ai.path.BreakCalc;
 import de.nacedev.zombieapokalypse.world.OreMemory;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 
 import javax.annotation.Nullable;
@@ -75,9 +79,11 @@ public final class GatherBlocksTask extends Task {
         }
         if (b.breaker.inReach(target, 3.0)) {
             b.mob.getNavigation().stop();
+            int before = countGoods();
             int r = b.breaker.tick(target);
             if (r > 0) {
-                got++;
+                if (countGoods() > before) got++;
+                else if (++fails > 8) return got > 0 ? Status.SUCCESS : Status.FAILED;
                 target = null;
             } else if (r < 0) {
                 target = null;
@@ -111,9 +117,24 @@ public final class GatherBlocksTask extends Task {
         return Status.RUNNING;
     }
 
+    private int countGoods() {
+        return stoneOnly ? b.inv.count(x -> x.is(ItemTags.STONE_TOOL_MATERIALS) || x.is(ItemTags.STONE_CRAFTING_MATERIALS)) : b.inv.buildingBlocks();
+    }
+
+    /** Bringt der Block mit unseren Werkzeugen ueberhaupt etwas? (Stein ohne Spitzhacke droppt nichts) */
+    private boolean harvestable(BlockState s) {
+        if (!s.requiresCorrectToolForDrops()) return true;
+        if (BreakCalc.canHarvest(s, b.mob.getMainHandItem())) return true;
+        for (ItemStack t : Gear.tools(b)) {
+            if (BreakCalc.canHarvest(s, t)) return true;
+        }
+        return false;
+    }
+
     private boolean diggable(BlockPos p) {
         BlockState s = b.level.getBlockState(p);
         if (BlockInfo.passable(s) || BlockInfo.isProof(s)) return false;
+        if (!harvestable(s)) return false;
         if (stoneOnly) return s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(BlockTags.BASE_STONE_NETHER) || s.is(ModTags.NATURAL_DIGGABLE) && !s.is(BlockTags.DIRT);
         return s.is(ModTags.NATURAL_DIGGABLE) || s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(BlockTags.BASE_STONE_NETHER);
     }

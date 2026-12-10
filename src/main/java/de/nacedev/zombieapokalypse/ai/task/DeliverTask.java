@@ -105,6 +105,7 @@ public final class DeliverTask extends Task {
             moved += n;
         }
         if (moved == 0) return Status.FAILED;
+        b.statDelivered += moved;
         Gear.equipBest(to);
         b.mob.swing(InteractionHand.MAIN_HAND);
         to.mob.swing(InteractionHand.OFF_HAND);

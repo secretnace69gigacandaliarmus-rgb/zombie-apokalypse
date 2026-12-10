@@ -209,7 +209,10 @@ final class StepExecutor {
                 }
                 mob.setDeltaMovement(dm.x * 0.5 + hx, Math.max(dm.y, b.climbSpeed()), dm.z * 0.5 + hz);
                 mob.resetFallDistance();
-                if (mob.getY() >= to.getY() - 0.02) return 1;
+                if (mob.getY() >= to.getY() - 0.02) {
+                    b.statClimbs++;
+                    return 1;
+                }
             }
             case CLIMB_DOWN -> {
                 Vec3 cc = Vec3.atBottomCenterOf(step.from);

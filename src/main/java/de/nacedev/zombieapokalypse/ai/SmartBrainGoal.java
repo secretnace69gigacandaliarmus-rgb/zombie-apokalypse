@@ -17,7 +17,7 @@ public final class SmartBrainGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        return brain.isActive() && !brain.mob.isPassenger();
+        return brain.isActive();
     }
 
     @Override

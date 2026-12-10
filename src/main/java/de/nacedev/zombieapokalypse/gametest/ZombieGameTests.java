@@ -17,15 +17,18 @@ import net.minecraft.world.item.Items;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
+import java.util.function.BooleanSupplier;
+
 /**
  * Automatische Tests, die auf GitHub in einer echten Minecraft-Welt laufen.
+ * Jeder Test prueft nicht nur das Ergebnis, sondern auch, dass der Zombie es auf die erwartete Art geschafft hat.
  */
 @GameTestHolder(ZombieApokalypse.MODID)
 @PrefixGameTestTemplate(false)
 public final class ZombieGameTests {
     private ZombieGameTests() {}
 
-    private static ZombieBrain brainOf(GameTestHelper helper, Zombie z) {
+    private static ZombieBrain brainOf(GameTestHelper helper, Zombie z, Role role) {
         ZombieBrain b = SmartZombies.brain(z);
         if (b == null) {
             helper.fail("Zombie hat kein Gehirn");
@@ -33,21 +36,28 @@ public final class ZombieGameTests {
         }
         b.levelOverride = 10;
         b.allowEconomy = false;
-        b.role = Role.HUNTER;
+        b.role = role;
         return b;
+    }
+
+    private static ZombieBrain brainOf(GameTestHelper helper, Zombie z) {
+        return brainOf(helper, z, Role.HUNTER);
     }
 
     private static String info(Zombie z, ZombieBrain b) {
         return " | Zombie bei " + z.blockPosition() + " Absicht=" + b.intent() + " Aufgabe=" + b.currentTaskKind()
-                + " Nav=" + b.nav.lastStatus() + " Fehler=" + ZombieBrain.ERRORS;
+                + " Nav=" + b.nav.lastStatus() + " abgebaut=" + b.statBroken + " gesetzt=" + b.statPlaced
+                + " geklettert=" + b.statClimbs + " TNT=" + b.statTnt + " Fehler=" + ZombieBrain.ERRORS;
     }
 
-    private static void reachVillager(GameTestHelper helper, Zombie z, ZombieBrain b, Villager v) {
+    private static void reachVillager(GameTestHelper helper, Zombie z, ZombieBrain b, Villager v, String how, BooleanSupplier usedTechnique) {
         helper.succeedWhen(() -> {
             helper.assertTrue(ZombieBrain.ERRORS == 0, "KI-Fehler aufgetreten" + info(z, b));
             boolean near = z.isAlive() && v.isAlive() && z.distanceTo(v) < 2.7;
             boolean hurt = !v.isAlive() || v.getHealth() < v.getMaxHealth();
             helper.assertTrue(near || hurt, "Zombie ist noch nicht beim Dorfbewohner" + info(z, b));
+            helper.assertTrue(usedTechnique.getAsBoolean(), "Ziel erreicht, aber nicht durch " + how + info(z, b));
+            ZombieApokalypse.LOGGER.info("[ZombieTest] {} geschafft{}", how, info(z, b));
         });
     }
 
@@ -73,7 +83,20 @@ public final class ZombieGameTests {
         b.allowBuild = false;
         b.allowClimb = false;
         b.forceTarget(v);
-        reachVillager(helper, z, b, v);
+        reachVillager(helper, z, b, v, "Graben nach unten", () -> b.statBroken >= 5);
+    }
+
+    /** Schraeg nach unten graben (Schacht + Tunnel/Treppe) zu einer entfernten Hoehle. */
+    @GameTest(template = "dig2", timeoutTicks = 1600, batch = "dig2")
+    public static void digsDiagonallyToTarget(GameTestHelper helper) {
+        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(9, 2, 3));
+        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(2, 11, 3));
+        z.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_PICKAXE));
+        ZombieBrain b = brainOf(helper, z);
+        b.allowBuild = false;
+        b.allowClimb = false;
+        b.forceTarget(v);
+        reachVillager(helper, z, b, v, "Graben schraeg nach unten", () -> b.statBroken >= 10);
     }
 
     /** Ohne Klettern: eine Saeule bauen, um auf einen Turm zu kommen. */
@@ -86,7 +109,7 @@ public final class ZombieGameTests {
         b.allowDig = false;
         b.inv.add(new ItemStack(Items.COBBLESTONE, 32));
         b.forceTarget(v);
-        reachVillager(helper, z, b, v);
+        reachVillager(helper, z, b, v, "Saeulenbau", () -> b.statPlaced >= 4);
     }
 
     /** Ohne Bloecke: die Wand hochklettern. */
@@ -99,7 +122,20 @@ public final class ZombieGameTests {
         b.allowDig = false;
         b.allowClimb = true;
         b.forceTarget(v);
-        reachVillager(helper, z, b, v);
+        reachVillager(helper, z, b, v, "Klettern", () -> b.statClimbs >= 4);
+    }
+
+    /** Ueber einen Abgrund eine Bruecke bauen. */
+    @GameTest(template = "gap", timeoutTicks = 1400, batch = "bridge")
+    public static void bridgesGap(GameTestHelper helper) {
+        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(10, 4, 2));
+        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(1, 6, 2));
+        ZombieBrain b = brainOf(helper, z);
+        b.allowClimb = false;
+        b.allowDig = false;
+        b.inv.add(new ItemStack(Items.COBBLESTONE, 32));
+        b.forceTarget(v);
+        reachVillager(helper, z, b, v, "Brueckenbau", () -> b.statPlaced >= 3);
     }
 
     /** Sich durch eine Steinmauer zu einem eingeschlossenen Ziel graben. */
@@ -112,7 +148,21 @@ public final class ZombieGameTests {
         b.allowBuild = false;
         b.allowClimb = false;
         b.forceTarget(v);
-        reachVillager(helper, z, b, v);
+        reachVillager(helper, z, b, v, "Tunnel", () -> b.statBroken >= 1);
+    }
+
+    /** Ohne Graben/Bauen/Klettern: TNT an die Bunkerwand legen und sprengen. */
+    @GameTest(template = "box", timeoutTicks = 1600, batch = "tnt")
+    public static void breachesWithTnt(GameTestHelper helper) {
+        Villager v = helper.spawn(EntityType.VILLAGER, new BlockPos(6, 1, 4));
+        Zombie z = helper.spawn(EntityType.ZOMBIE, new BlockPos(1, 1, 4));
+        ZombieBrain b = brainOf(helper, z, Role.DEMOLISHER);
+        b.allowBuild = false;
+        b.allowClimb = false;
+        b.allowDig = false;
+        b.inv.add(new ItemStack(Items.TNT, 2));
+        b.forceTarget(v);
+        reachVillager(helper, z, b, v, "TNT-Sprengung", () -> b.statTnt >= 1);
     }
 
     /** Selbst ausruesten: Holz -> Werkbank -> Werkzeug -> Stein abbauen -> Ofen -> Eisen schmelzen -> Eisenschwert. */
@@ -131,6 +181,27 @@ public final class ZombieGameTests {
             boolean has = z.getMainHandItem().is(Items.IRON_SWORD) || b.inv.has(Items.IRON_SWORD);
             helper.assertTrue(has, "Noch kein Eisenschwert. Rucksack: " + b.inv.nonEmpty() + " Hand: " + z.getMainHandItem()
                     + " Waffe-Stufe: " + Gear.bestTier(b, Gear.Slot.WEAPON) + info(z, b));
+            helper.assertTrue(b.statSmelted >= 1 && b.statCrafted >= 3, "Eisenschwert ohne Schmelzen/Craften?" + info(z, b));
+            ZombieApokalypse.LOGGER.info("[ZombieTest] Selbst ausgeruestet: {} Rezepte gecraftet, {} Erze geschmolzen{}", b.statCrafted, b.statSmelted, info(z, b));
+        });
+    }
+
+    /** Der Schmied gibt seine Ersatz-Ruestung einem Kameraden aus dem Trupp. */
+    @GameTest(template = "flat", timeoutTicks = 1600, batch = "team")
+    public static void equipsTeammate(GameTestHelper helper) {
+        Zombie smith = helper.spawn(EntityType.ZOMBIE, new BlockPos(2, 2, 4));
+        Zombie mate = helper.spawn(EntityType.ZOMBIE, new BlockPos(6, 2, 4));
+        smith.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+        mate.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+        ZombieBrain a = brainOf(helper, smith, Role.SMITH);
+        ZombieBrain m = brainOf(helper, mate, Role.HUNTER);
+        a.inv.add(new ItemStack(Items.IRON_CHESTPLATE));
+        helper.succeedWhen(() -> {
+            helper.assertTrue(ZombieBrain.ERRORS == 0, "KI-Fehler aufgetreten" + info(smith, a));
+            helper.assertTrue(mate.getItemBySlot(EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE),
+                    "Kamerad hat noch keinen Brustpanzer" + info(smith, a) + " / Kamerad:" + info(mate, m));
+            helper.assertTrue(a.statDelivered >= 1, "Brustpanzer nicht vom Schmied?" + info(smith, a));
+            ZombieApokalypse.LOGGER.info("[ZombieTest] Schmied hat Kamerad ausgeruestet{}", info(smith, a));
         });
     }
 }

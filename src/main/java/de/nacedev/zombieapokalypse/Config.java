@@ -130,7 +130,7 @@ public final class Config {
         PATH_MAX_NODES = b.comment("Maximale Rechenschritte pro Wegsuche (Graben/Bauen/Klettern)")
                 .defineInRange("pathMaxNodes", 6000, 500, 100000);
         PATH_NODES_PER_TICK = b.comment("Rechenschritte fuer Wegsuchen pro Tick fuer alle Zombies zusammen")
-                .defineInRange("pathNodesPerTick", 4000, 200, 100000);
+                .defineInRange("pathNodesPerTick", 3000, 200, 100000);
         SCAN_SECTIONS_PER_TICK = b.comment("Wie viele 16x16x16-Bereiche pro Tick nach Erzen durchsucht werden")
                 .defineInRange("scanSectionsPerTick", 2, 0, 64);
         b.pop();

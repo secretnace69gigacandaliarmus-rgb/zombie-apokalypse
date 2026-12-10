@@ -102,6 +102,7 @@ public final class SmeltTask extends Task {
             done++;
         }
         consumeFuel(done);
+        b.statSmelted += done;
         if (done > 0) b.level.playSound(null, BlockPos.containing(at), SoundEvents.FURNACE_FIRE_CRACKLE, SoundSource.HOSTILE, 1f, 1f);
         return done > 0 ? Status.SUCCESS : Status.FAILED;
     }
